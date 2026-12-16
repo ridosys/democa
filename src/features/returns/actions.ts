@@ -110,6 +110,7 @@ export async function createSalesReturn(input: unknown): Promise<Result> {
     const createdById = session.user.id;
     const result = await withDocumentNumber("SALES_RETURN", (returnNumber) =>
       prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id=${parsed.data.invoiceId} FOR UPDATE`;
       const invoice = await tx.invoice.findUnique({
         where: { id: parsed.data.invoiceId },
         include: { items: { include: { returnItems: { where: { salesReturn: { status: "CONFIRMED" } } } } } },
@@ -134,6 +135,12 @@ export async function createSalesReturn(input: unknown): Promise<Result> {
       subtotal = cents(subtotal);
       if (parsed.data.refundAmount > subtotal + 0.005) throw new Error(t.returns.refundExceedsValue);
 
+      if (invoice.orderId && await tx.webOrder.findUnique({where:{orderId:invoice.orderId}})) {
+        const refunded = await tx.salesReturn.aggregate({where:{invoiceId:invoice.id,status:"CONFIRMED"},_sum:{refundAmount:true}});
+        if (rows.some(({item})=>!item.productId) || parsed.data.refundAmount + Number(refunded._sum.refundAmount) > Number(invoice.total)+0.005) {
+          throw new Error(t.returns.refundExceedsValue);
+        }
+      }
       const noRefund = parsed.data.refundMethod === "NO_IMMEDIATE_REFUND";
       const credited = parsed.data.refundMethod === "CUSTOMER_CREDIT";
       const created = await tx.salesReturn.create({

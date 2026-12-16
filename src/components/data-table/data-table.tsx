@@ -1,11 +1,25 @@
 "use client";
 
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  SlidersHorizontal,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuCheckboxItem,
+} from "@/components/ui/dropdown-menu";
 import { useState } from "react";
 import {
   type ColumnDef,
   type RowSelectionState,
   flexRender,
   getCoreRowModel,
+  getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table";
 import {
@@ -39,6 +53,7 @@ export function DataTable<TData extends { id: string }, TValue>({
   bulkDeleteDescription?: string;
 }) {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const [compact, setCompact] = useState(false);
   const selectable = Boolean(onDeleteSelected);
   const { t } = useLocale();
 
@@ -67,6 +82,7 @@ export function DataTable<TData extends { id: string }, TValue>({
   const table = useReactTable({
     data,
     columns: selectable ? [selectionColumn, ...columns] : columns,
+    getSortedRowModel: getSortedRowModel(),
     getCoreRowModel: getCoreRowModel(),
     getRowId: (row) => row.id,
     state: { rowSelection },
@@ -74,12 +90,55 @@ export function DataTable<TData extends { id: string }, TValue>({
     enableRowSelection: selectable,
   });
 
-  const selectedIds = Object.keys(rowSelection).filter(
-    (id) => rowSelection[id],
-  );
+  const selectedIds = table.getSelectedRowModel().rows.map((row) => row.id);
+  const configurable = table
+    .getAllLeafColumns()
+    .filter(
+      (column) =>
+        typeof column.columnDef.header === "string" &&
+        column.columnDef.header &&
+        column.id !== "actions",
+    );
 
   return (
-    <div className="space-y-3">
+    <div
+      className="min-w-0 space-y-2"
+      data-density={compact ? "compact" : "comfortable"}
+    >
+      <div className="flex justify-end print:hidden">
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
+            <SlidersHorizontal />
+            {t.common.visibleColumns}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            className="max-h-[65dvh] overflow-y-auto"
+          >
+            <DropdownMenuCheckboxItem
+              checked={compact}
+              onCheckedChange={setCompact}
+              closeOnClick={false}
+            >
+              {t.common.compactRows}
+            </DropdownMenuCheckboxItem>
+            {configurable.map((column) => (
+              <DropdownMenuCheckboxItem
+                key={column.id}
+                checked={column.getIsVisible()}
+                closeOnClick={false}
+                disabled={
+                  column.getIsVisible() &&
+                  configurable.filter((c) => c.getIsVisible()).length === 1
+                }
+                onCheckedChange={(checked) => column.toggleVisibility(checked)}
+              >
+                {String(column.columnDef.header)}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
       {selectable && selectedIds.length > 0 && (
         <BulkDeleteBar
           count={selectedIds.length}
@@ -99,13 +158,45 @@ export function DataTable<TData extends { id: string }, TValue>({
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id}>
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(
-                          header.column.columnDef.header,
-                          header.getContext(),
+                  <TableHead
+                    key={header.id}
+                    scope="col"
+                    aria-sort={
+                      header.column.getIsSorted() === "asc"
+                        ? "ascending"
+                        : header.column.getIsSorted()
+                          ? "descending"
+                          : undefined
+                    }
+                  >
+                    {header.column.getCanSort() &&
+                    typeof header.column.columnDef.header === "string" &&
+                    header.column.columnDef.header ? (
+                      <button
+                        type="button"
+                        title={t.common.sortPage}
+                        onClick={header.column.getToggleSortingHandler()}
+                        className="inline-flex min-h-9 cursor-pointer items-center gap-1 hover:text-primary"
+                      >
+                        {header.column.columnDef.header}
+                        {header.column.getIsSorted() === "asc" ? (
+                          <ArrowUp size={14} />
+                        ) : header.column.getIsSorted() ? (
+                          <ArrowDown size={14} />
+                        ) : (
+                          <ArrowUpDown size={13} />
                         )}
+                      </button>
+                    ) : (
+                      <>
+                        {header.isPlaceholder
+                          ? null
+                          : flexRender(
+                              header.column.columnDef.header,
+                              header.getContext(),
+                            )}
+                      </>
+                    )}
                   </TableHead>
                 ))}
               </TableRow>
@@ -131,7 +222,7 @@ export function DataTable<TData extends { id: string }, TValue>({
             ) : (
               <TableRow>
                 <TableCell
-                  colSpan={columns.length + (selectable ? 1 : 0)}
+                  colSpan={table.getVisibleLeafColumns().length}
                   className="h-32 text-center text-muted-foreground"
                 >
                   {t.common.noResults}

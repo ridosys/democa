@@ -1,3 +1,4 @@
+import { ProfileNavigation } from "@/components/shared/profile-navigation";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -86,6 +87,7 @@ export default async function CustomerProfilePage({
 
   const overviewContent = (
     <div className="space-y-6">
+      <ProfileNavigation sections={{ordersHistory: t.customers.ordersHistory, invoicesHistory: t.customers.invoicesHistory}} />
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard
           title={t.customers.totalPurchased}
@@ -143,12 +145,12 @@ export default async function CustomerProfilePage({
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>{t.customers.personalInfo}</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2 text-sm">
+          <CardContent className="profile-details space-y-2 text-sm">
           <CustomerAvatar
             name={customer.name}
             imageUrl={customer.imageUrl}
@@ -210,7 +212,7 @@ export default async function CustomerProfilePage({
         </Card>
       </div>
 
-      <Card>
+      <Card id="ordersHistory" className="scroll-mt-20 target:ring-primary/50">
         <CardHeader>
           <CardTitle>{t.customers.ordersHistory}</CardTitle>
         </CardHeader>
@@ -233,7 +235,7 @@ export default async function CustomerProfilePage({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="invoicesHistory" className="scroll-mt-20 target:ring-primary/50">
         <CardHeader>
           <CardTitle>{t.customers.invoicesHistory}</CardTitle>
         </CardHeader>

@@ -1,3 +1,4 @@
+import { ProfileNavigation } from "@/components/shared/profile-navigation";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -60,6 +61,7 @@ export default async function SupplierProfilePage({
         action={<BackButton fallbackHref="/dashboard/suppliers" />}
       />
 
+      <ProfileNavigation sections={{supplierInfoTitle: t.suppliers.supplierInfoTitle, purchaseOrdersHistoryTitle: t.suppliers.purchaseOrdersHistoryTitle, balanceHistory: t.suppliers.balanceHistory}} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           title={t.customers.totalPurchased}
@@ -117,11 +119,11 @@ export default async function SupplierProfilePage({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="supplierInfoTitle" className="scroll-mt-20 target:ring-primary/50">
         <CardHeader>
           <CardTitle>{t.suppliers.supplierInfoTitle}</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-2 text-sm">
+        <CardContent className="profile-details space-y-2 text-sm">
           <p>
             <span className="text-muted-foreground">{t.suppliers.nameLabel}: </span>
             {supplier.name}
@@ -166,7 +168,7 @@ export default async function SupplierProfilePage({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="purchaseOrdersHistoryTitle" className="scroll-mt-20 target:ring-primary/50">
         <CardHeader>
           <CardTitle>{t.suppliers.purchaseOrdersHistoryTitle}</CardTitle>
         </CardHeader>
@@ -201,7 +203,7 @@ export default async function SupplierProfilePage({
           amount: Number(payment.amount),
         }))}
       />
-      <Card>
+      <Card id="balanceHistory" className="scroll-mt-20 target:ring-primary/50">
         <CardHeader><CardTitle>{t.suppliers.balanceHistory}</CardTitle></CardHeader>
         <CardContent>
           {supplier.balanceHistory.length === 0 ? <p className="text-sm text-muted-foreground">{t.suppliers.noBalanceHistory}</p> :

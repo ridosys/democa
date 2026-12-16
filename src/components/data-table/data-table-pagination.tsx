@@ -39,7 +39,7 @@ export function DataTablePagination({
   const hasNext = page < pageCount;
 
   return (
-    <div className="flex items-center justify-between text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
       <span>
         {formatMessage(t.common.paginationSummary, {
           total: total.toLocaleString(locale),

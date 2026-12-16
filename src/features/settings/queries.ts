@@ -42,7 +42,7 @@ function mergeColors(base: ColorTokens, override: unknown): ColorTokens {
 
 export const getSystemSettings = cache(
   async (): Promise<SystemSettingsData> => {
-    const row = await prisma.systemSettings.findFirst();
+    const row = await getSystemSettingsRow();
     return {
       appName: row?.appName || companyConfig.name,
       appShortName: row?.appShortName || companyConfig.shortName,
@@ -58,6 +58,6 @@ export const getSystemSettings = cache(
   },
 );
 
-export async function getSystemSettingsRow() {
+export const getSystemSettingsRow = cache(async () => {
   return prisma.systemSettings.findFirst();
-}
+});

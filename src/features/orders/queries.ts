@@ -7,6 +7,7 @@ export const ORDERS_PAGE_SIZE = 10;
 export type OrderInvoiceFilter = "NO_INVOICE" | "HAS_INVOICE";
 
 export async function getOrdersPage({
+  source,
   query,
   status,
   from,
@@ -14,6 +15,7 @@ export async function getOrdersPage({
   invoiceFilter,
   page,
 }: {
+  source?: string;
   query?: string;
   status?: OrderStatus;
   from?: string;
@@ -26,6 +28,7 @@ export async function getOrdersPage({
   if (to) createdAtFilter.lte = new Date(`${to}T23:59:59.999Z`);
 
   const where: Prisma.OrderWhereInput = {
+    ...(source==="STAFF"||source==="QR"||source==="ECOMMERCE"?{source}:{}),
     ...(query
       ? {
           OR: [

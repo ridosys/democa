@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { useTransition } from "@/hooks/use-activity";
 import { toast } from "sonner";
 import { Loader2, Plus, Trash2, Pencil, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { typePresentation } from "./business-icons";
+import { useUnsavedChanges } from "@/components/shared/unsaved-changes";
+import type { FeatureKey } from "@/lib/feature-catalog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,17 +32,32 @@ import type { BusinessTypeRow } from "@/features/business/queries";
 export function BusinessTypeForm({
   businessTypes,
   activeBusinessTypeId,
+  presetsByBusinessType,
 }: {
   businessTypes: BusinessTypeRow[];
+  presetsByBusinessType: Record<string, Record<FeatureKey, boolean>>;
   activeBusinessTypeId: string | null;
 }) {
-  const router = useRouter();
   const { t } = useLocale();
   const [isPending, startTransition] = useTransition();
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [newName, setNewName] = useState("");
   const [addOpen, setAddOpen] = useState(false);
+
+  const [selection, setSelection] = useState<string | null>(null);
+  const labels = t.settings.business;
+  const selected =
+    businessTypes.find((type) => type.id === selection)?.id ??
+    activeBusinessTypeId;
+  const dirty = selected !== activeBusinessTypeId;
+  useUnsavedChanges(
+    dirty ||
+      !!newName.trim() ||
+      (renamingId !== null &&
+        renameValue !==
+          businessTypes.find((type) => type.id === renamingId)?.name),
+  );
 
   function handleSetActive(id: string) {
     startTransition(async () => {
@@ -49,8 +66,8 @@ export function BusinessTypeForm({
         toast.error(result.error);
         return;
       }
+      setSelection(null);
       toast.success(t.settings.business.toastTypeUpdated);
-      router.refresh();
     });
   }
 
@@ -65,7 +82,6 @@ export function BusinessTypeForm({
       toast.success(t.settings.business.toastTypeCreated);
       setNewName("");
       setAddOpen(false);
-      router.refresh();
     });
   }
 
@@ -79,7 +95,6 @@ export function BusinessTypeForm({
       }
       toast.success(t.settings.business.toastTypeRenamed);
       setRenamingId(null);
-      router.refresh();
     });
   }
 
@@ -91,139 +106,63 @@ export function BusinessTypeForm({
         return;
       }
       toast.success(t.settings.business.toastTypeDeleted);
-      router.refresh();
     });
   }
 
   return (
-    <div className="space-y-3">
-      <ul className="space-y-2">
-        {businessTypes.map((businessType) => {
-          const isActive = businessType.id === activeBusinessTypeId;
-          const isRenaming = renamingId === businessType.id;
-          return (
-            <li
-              key={businessType.id}
-              className="flex items-center gap-2 rounded-lg border p-2.5"
-            >
-              {isRenaming ? (
-                <>
-                  <Input
-                    autoFocus
-                    value={renameValue}
-                    onChange={(e) => setRenameValue(e.target.value)}
-                    className="h-8 flex-1"
-                    disabled={isPending}
-                  />
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    disabled={isPending}
-                    onClick={() => handleRename(businessType.id)}
-                  >
-                    <Check className="size-4" />
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    disabled={isPending}
-                    onClick={() => setRenamingId(null)}
-                  >
-                    <X className="size-4" />
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <span className="flex-1 truncate text-sm font-medium">
-                    {businessType.name}
-                  </span>
-                  {isActive && (
-                    <Badge>{t.settings.business.activeTypeBadge}</Badge>
-                  )}
-                  {businessType.isSystem && (
-                    <Badge variant="outline">{t.settings.business.systemTypeBadge}</Badge>
-                  )}
-                  {!isActive && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={isPending}
-                      className="cursor-pointer"
-                      onClick={() => handleSetActive(businessType.id)}
-                    >
-                      {t.settings.business.setActiveButton}
-                    </Button>
-                  )}
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    disabled={isPending}
-                    onClick={() => {
-                      setRenamingId(businessType.id);
-                      setRenameValue(businessType.name);
-                    }}
-                  >
-                    <Pencil className="size-4" />
-                  </Button>
-                  {!businessType.isSystem && !isActive && (
-                    <AlertDialog>
-                      <AlertDialogTrigger
-                        render={
-                          <Button
-                            type="button"
-                            size="icon-sm"
-                            variant="ghost"
-                            disabled={isPending}
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
-                        }
-                      />
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>{t.common.confirmDeleteTitle}</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            {t.settings.business.deleteTypeConfirmDescription}
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => handleDelete(businessType.id)}>
-                            {t.common.delete}
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  )}
-                </>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-
-      {addOpen ? (
-        <div className="flex items-center gap-2">
+    <section aria-busy={isPending}>
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex-[1_1_18rem] space-y-1">
+          <h1 className="text-2xl font-semibold">{t.admin.business}</h1>
+          <p className="text-sm text-muted-foreground">{labels.intro}</p>
+        </div>
+        <Button
+          className="h-9 cursor-pointer rounded-lg bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary-hover aria-disabled:cursor-default"
+          aria-disabled={!dirty || isPending}
+          onClick={() => {
+            if (dirty && selected && !isPending) handleSetActive(selected);
+          }}
+        >
+          {isPending ? <Loader2 className="animate-spin" /> : <Check />}
+          {labels.saveChanges}
+        </Button>
+      </header>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-bold">{labels.typeTitle}</h2>
+        {!addOpen && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="cursor-pointer px-0 font-semibold text-primary hover:underline"
+            disabled={isPending}
+            onClick={() => setAddOpen(true)}
+          >
+            <Plus /> {labels.addTypeButton}
+          </Button>
+        )}
+      </div>
+      {addOpen && (
+        <form
+          className="mb-3 flex flex-wrap items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            handleCreate();
+          }}
+        >
           <Input
             autoFocus
+            aria-label={labels.addTypeButton}
             value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder={t.settings.business.addTypeNamePlaceholder}
-            className="h-8 flex-1"
+            onChange={(event) => setNewName(event.target.value)}
+            placeholder={labels.addTypeNamePlaceholder}
+            className="min-w-32 flex-1 bg-card"
             disabled={isPending}
           />
           <Button
-            type="button"
+            type="submit"
             size="sm"
-            disabled={isPending}
-            className="cursor-pointer"
-            onClick={handleCreate}
+            disabled={isPending || !newName.trim()}
           >
-            {isPending && <Loader2 className="size-4 animate-spin" />}
             {t.common.add}
           </Button>
           <Button
@@ -238,19 +177,158 @@ export function BusinessTypeForm({
           >
             {t.common.cancel}
           </Button>
-        </div>
-      ) : (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="cursor-pointer"
-          onClick={() => setAddOpen(true)}
-        >
-          <Plus className="size-4" />
-          {t.settings.business.addTypeButton}
-        </Button>
+        </form>
       )}
-    </div>
+      <ul className="grid gap-4 @2xl:grid-cols-2">
+        {businessTypes.map((businessType) => {
+          const { id, name, isSystem } = businessType;
+          const isActive = id === activeBusinessTypeId;
+          const { title, Icon, tone } = typePresentation(
+            businessType,
+            presetsByBusinessType[id],
+            labels,
+          );
+          return (
+            <li
+              key={id}
+              className={`flex min-h-21 min-w-0 flex-wrap items-center gap-1 rounded-xl border bg-card p-2 shadow-panel transition-colors hover:border-primary/60 @sm:gap-2 @sm:p-3 ${selected === id ? "border-primary ring-1 ring-primary" : "border-border"}`}
+            >
+              {renamingId === id ? (
+                <form
+                  className="flex w-full items-center gap-1"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    handleRename(id);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") setRenamingId(null);
+                  }}
+                >
+                  <Input
+                    autoFocus
+                    aria-label={t.common.edit}
+                    value={renameValue}
+                    onChange={(event) => setRenameValue(event.target.value)}
+                    disabled={isPending}
+                    className="min-w-0 flex-1"
+                  />
+                  <Button
+                    type="submit"
+                    size="icon-sm"
+                    aria-label={t.common.save}
+                    disabled={isPending || !renameValue.trim()}
+                  >
+                    <Check />
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={t.common.cancel}
+                    disabled={isPending}
+                    onClick={() => setRenamingId(null)}
+                  >
+                    <X />
+                  </Button>
+                </form>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="flex min-w-0 flex-[1_1_9rem] cursor-pointer items-center gap-2 rounded-lg text-start outline-none focus-visible:ring-2 focus-visible:ring-ring @sm:gap-4"
+                    aria-pressed={selected === id}
+                    disabled={isPending}
+                    onClick={() => setSelection(id)}
+                  >
+                    <span
+                      className={`grid size-10 shrink-0 place-items-center rounded-lg @sm:size-14 ${tone}`}
+                    >
+                      <Icon className="size-6 @sm:size-7" strokeWidth={1.6} />
+                    </span>
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                      <bdi className="block font-bold @sm:text-lg">{title}</bdi>
+                      <span className="block text-xs text-muted-foreground">
+                        {title !== name
+                          ? name
+                          : isSystem
+                            ? labels.systemTypeBadge
+                            : null}
+                      </span>
+                    </span>
+                  </button>
+                  <div className="ms-auto flex items-center gap-1">
+                    {isActive ? (
+                      <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                        {labels.activeTypeBadge}
+                      </span>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 cursor-pointer rounded-md px-2 text-xs"
+                        disabled={isPending}
+                        aria-label={labels.setActiveButton + " " + title}
+                        onClick={() => handleSetActive(id)}
+                      >
+                        {labels.setActiveButton}
+                      </Button>
+                    )}
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={t.common.edit + " " + title}
+                      disabled={isPending}
+                      onClick={() => {
+                        setRenamingId(id);
+                        setRenameValue(name);
+                      }}
+                    >
+                      <Pencil />
+                    </Button>
+                    {!businessType.isSystem && !isActive && (
+                      <AlertDialog>
+                        <AlertDialogTrigger
+                          render={
+                            <Button
+                              type="button"
+                              size="icon-sm"
+                              aria-label={t.common.delete + " " + title}
+                              variant="ghost"
+                              disabled={isPending}
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          }
+                        />
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>
+                              {t.common.confirmDeleteTitle}
+                            </AlertDialogTitle>
+                            <AlertDialogDescription>
+                              {t.settings.business.deleteTypeConfirmDescription}
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>
+                              {t.common.cancel}
+                            </AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => handleDelete(businessType.id)}
+                            >
+                              {t.common.delete}
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    )}
+                  </div>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

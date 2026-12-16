@@ -12,6 +12,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
+import { useConfirmation } from "./confirmation";
 import { useT } from "@/i18n/locale-provider";
 
 const noop = () => () => {};
@@ -31,8 +32,6 @@ const useMounted = () =>
  * dirty:
  *
  *  - a small "Unsaved changes" pill is shown at the bottom of the screen;
- *  - the browser's native prompt fires on tab close / reload / external nav
- *    (`beforeunload`);
  *  - in-app navigation via any `<a>`/`<Link>` is intercepted and confirmed;
  *  - the browser Back button is intercepted and confirmed.
  *
@@ -55,7 +54,7 @@ const UnsavedChangesContext = createContext<UnsavedChangesContextValue | null>(
  * `guardHistory` (default `true`) also arms a browser Back/Forward-button
  * confirmation. Modal forms (sheets, dialogs) should pass `false`: they
  * unmount cleanly on close and don't own the page's history entry, so the
- * pill + link/reload guards are enough for them.
+ * pill + link guards are enough for them.
  */
 export function useUnsavedChanges(
   dirty: boolean,
@@ -113,27 +112,20 @@ export function UnsavedChangesProvider({
 
   const isDirty = state.dirty;
   const guardHistory = state.dirty && state.guardHistory;
-  const confirmMessage = t.common.unsavedChangesLeaveConfirm;
+  const ask = useConfirmation();
+  const confirmLeave = useCallback(() => ask({
+    title: t.common.unsavedChanges,
+    description: t.common.unsavedChangesLeaveConfirm,
+    discard: true,
+  }), [ask, t]);
 
-  // Native prompt for full-page navigation: reload, tab close, typing a new
-  // URL, or following a link to another origin.
+  // Pause the original event, then replay it through Next Link only on approval.
   useEffect(() => {
     if (!isDirty) return;
-    function onBeforeUnload(event: BeforeUnloadEvent) {
-      event.preventDefault();
-      event.returnValue = "";
-    }
-    window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [isDirty]);
-
-  // Confirm client-side navigation triggered by clicking any in-app link.
-  // Runs in the capture phase so it beats next/link's own click handler:
-  // if the user confirms we do nothing and the navigation proceeds as a
-  // normal SPA transition; if they cancel we swallow the click.
-  useEffect(() => {
-    if (!isDirty) return;
-    function onClick(event: MouseEvent) {
+    let replaying = false;
+    let active = true;
+    async function onClick(event: MouseEvent) {
+      if (replaying) return;
       if (event.defaultPrevented || isModifiedClick(event)) return;
       const anchor = (event.target as HTMLElement | null)?.closest("a");
       if (!anchor) return;
@@ -148,22 +140,28 @@ export function UnsavedChangesProvider({
       } catch {
         return;
       }
-      if (destination.origin !== window.location.origin) return;
+      if (!["http:", "https:"].includes(destination.protocol)) return;
       if (
+        destination.origin === window.location.origin &&
         destination.pathname === window.location.pathname &&
         destination.search === window.location.search
       ) {
         return;
       }
 
-      if (!window.confirm(confirmMessage)) {
-        event.preventDefault();
-        event.stopPropagation();
+      event.preventDefault();
+      event.stopPropagation();
+      if (await confirmLeave() && active && anchor.isConnected && anchor.href === destination.href) {
+        replaying = true;
+        try { anchor.click(); } finally { replaying = false; }
       }
     }
     document.addEventListener("click", onClick, true);
-    return () => document.removeEventListener("click", onClick, true);
-  }, [isDirty, confirmMessage]);
+    return () => {
+      active = false;
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [isDirty, confirmLeave]);
 
   // Confirm the browser Back / Forward button. The App Router exposes no
   // cancel hook for it, so we arm a throwaway history entry that absorbs the
@@ -175,16 +173,17 @@ export function UnsavedChangesProvider({
     const guardUrl = window.location.href;
     window.history.pushState({ __unsavedChangesGuard: true }, "", guardUrl);
 
-    function onPopState() {
-      if (window.confirm(confirmMessage)) {
+    let active = true;
+    async function onPopState() {
+      window.history.pushState({ __unsavedChangesGuard: true }, "", guardUrl);
+      if (await confirmLeave() && active) {
         window.removeEventListener("popstate", onPopState);
-        window.history.back();
-      } else {
-        window.history.pushState({ __unsavedChangesGuard: true }, "", guardUrl);
+        window.history.go(-2);
       }
     }
     window.addEventListener("popstate", onPopState);
     return () => {
+      active = false;
       window.removeEventListener("popstate", onPopState);
       if (
         (window.history.state as { __unsavedChangesGuard?: boolean } | null)
@@ -193,7 +192,7 @@ export function UnsavedChangesProvider({
         window.history.back();
       }
     };
-  }, [guardHistory, confirmMessage]);
+  }, [guardHistory, confirmLeave]);
 
   return (
     <UnsavedChangesContext.Provider value={value}>
@@ -204,11 +203,10 @@ export function UnsavedChangesProvider({
           <div
             role="status"
             aria-live="polite"
-            className="pointer-events-none fixed inset-x-0 bottom-4 z-60 flex justify-center px-4 print:hidden"
+            className="dirty-notice pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4 print:hidden"
           >
             <div className="flex items-center gap-2 rounded-full border border-amber-300 bg-amber-100 px-3.5 py-2 text-sm font-medium text-amber-900 shadow-lg animate-in fade-in slide-in-from-bottom-2">
               <span className="relative flex size-2 shrink-0">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-500 opacity-75" />
                 <span className="relative inline-flex size-2 rounded-full bg-amber-500" />
               </span>
               {t.common.unsavedChanges}

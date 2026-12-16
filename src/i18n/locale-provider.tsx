@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useTransition } from "@/hooks/use-activity";
 import { isLocale, LOCALE_COOKIE, type Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { toast } from "sonner";
@@ -23,7 +24,7 @@ export function LocaleProvider({
   dictionary: Dictionary;
   children: React.ReactNode;
 }) {
-  const [isPending, startTransition] = React.useTransition();
+  const [isPending, startTransition] = useTransition();
 
   const setLocale = React.useCallback(
     (next: Locale) => {

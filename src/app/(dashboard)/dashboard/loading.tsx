@@ -11,13 +11,13 @@ export default function DashboardLoading() {
     <div className="space-y-6">
       <PageHeaderSkeleton withAction={false} />
 
-      <StatCardsSkeleton count={6} />
-
       <AnalyticsFilterBarSkeleton />
 
-      <StatCardsSkeleton count={7} />
+      <StatCardsSkeleton count={3} />
 
       <ChartCardSkeleton height="h-72" />
+      <StatCardsSkeleton count={4} />
+      <StatCardsSkeleton count={6} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <RankedListCardSkeleton />

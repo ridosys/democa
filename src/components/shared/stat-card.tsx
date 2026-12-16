@@ -28,18 +28,18 @@ export function StatCard({
   const card = (
     <Card
       className={cn(
-        "h-full gap-3 transition-all hover:-translate-y-0.5 hover:shadow-md",
-        href && "hover:ring-primary/40",
+        "metric h-full min-w-0 gap-3 transition-colors",
+        href && "hover:bg-primary/5 hover:ring-primary/40",
       )}
     >
-      <CardContent className="flex items-center justify-between gap-3">
-        <div className="space-y-1.5">
-          <p className="text-sm font-medium text-muted-foreground">{title}</p>
+      <CardContent className="relative flex items-start justify-between gap-2">
+        <div className="min-w-0 space-y-2">
+          <p className="pe-8 text-[13px] font-medium text-muted-foreground">{title}</p>
           <p
             className={cn(
-              "text-3xl font-bold tracking-tight tabular-nums",
+              "text-2xl font-semibold tabular-nums ltr:tracking-tight [overflow-wrap:anywhere]",
               (isWarning || isNegativeBalance) && "text-destructive",
-              isPositiveBalance && "text-emerald-600 dark:text-emerald-400",
+              isPositiveBalance && "text-success",
             )}
           >
             {formatValue ? formatValue(value) : value.toLocaleString(locale)}
@@ -47,7 +47,7 @@ export function StatCard({
         </div>
         <div
           className={cn(
-            "flex size-11 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset",
+            "absolute end-4 -top-1 flex size-7 items-center justify-center rounded-lg",
             isWarning || isNegativeBalance
               ? "bg-destructive/10 text-destructive ring-destructive/15"
               : isPositiveBalance
@@ -55,7 +55,7 @@ export function StatCard({
                 : "bg-primary/10 text-primary ring-primary/15",
           )}
         >
-          <Icon className="size-5" />
+          <Icon className="size-4" />
         </div>
       </CardContent>
     </Card>

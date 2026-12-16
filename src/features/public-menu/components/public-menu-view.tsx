@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useTransition } from "@/hooks/use-activity";
 import { toast } from "sonner";
 import {
   ShoppingBag,
@@ -274,7 +275,7 @@ export function PublicMenuView({
   }
 
   return (
-    <div className="min-h-dvh pb-24">
+    <div className="cash-desk min-h-dvh pb-24">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b bg-card px-4">
         <div className="flex shrink-0 items-center gap-2">
           <BrandMark size="sm" logoUrl={logoUrl} />
@@ -329,7 +330,7 @@ export function PublicMenuView({
           <p className="text-sm">{t.publicMenu.noProductsFound}</p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] gap-3 p-3">
           {products.map((product) => (
             <Card key={product.id} className="overflow-hidden py-0">
               {product.image ? (
@@ -348,7 +349,7 @@ export function PublicMenuView({
                 <p className="line-clamp-2 text-sm font-medium">
                   {product.name}
                 </p>
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-primary">
                     {formatCurrency(product.price, locale)}
                   </p>
@@ -511,7 +512,7 @@ export function PublicMenuView({
               </div>
             </div>
           </div>
-          <div className="space-y-3 border-t p-4">
+          <div className="sticky bottom-0 space-y-3 border-t bg-card p-4">
             <div className="flex items-center justify-between text-sm font-semibold">
               <span>{t.publicMenu.totalLabel}</span>
               <span>{formatCurrency(cartTotal, locale)}</span>

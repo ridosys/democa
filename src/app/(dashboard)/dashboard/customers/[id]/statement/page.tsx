@@ -74,7 +74,7 @@ export default async function CustomerStatementPage({
       : t.customers.allPeriodsLabel;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5 p-4 sm:p-6 print:max-w-none print:p-0">
+    <div className="mx-auto max-w-4xl space-y-5 p-0 sm:p-6 print:max-w-none print:p-0">
       <style>{`
         @page { size: A5 portrait; margin: 8mm; }
         @media print {
@@ -84,9 +84,9 @@ export default async function CustomerStatementPage({
           #customer-statement a { color: inherit !important; text-decoration: none !important; }
         }
       `}</style>
-      <div className="flex items-center justify-between gap-2 print:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <BackButton fallbackHref={`/dashboard/customers/${id}`} />
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <InvoicePdfButton
             targetId="customer-statement"
             fileName={`${t.customers.statementFileName}-${statement.customer.name}.pdf`}
@@ -140,7 +140,7 @@ export default async function CustomerStatementPage({
           </div>
         </header>
 
-        <div className="mt-6 overflow-hidden rounded-xl border print:mt-4 print:rounded-none">
+        <div className="mt-6 overflow-x-auto print:overflow-visible rounded-xl border print:mt-4 print:rounded-none">
           <table className="w-full border-collapse text-sm">
             <thead className="bg-muted/60">
               <tr>
@@ -213,7 +213,7 @@ export default async function CustomerStatementPage({
           </table>
         </div>
 
-        <div className="mt-6 grid grid-cols-3 gap-3 print:mt-4 print:gap-2">
+        <div className="mt-6 grid sm:grid-cols-3 print:grid-cols-3 gap-3 print:mt-4 print:gap-2">
           <div className="rounded-xl border p-4 text-center print:rounded-lg print:p-2.5">
             <p className="text-sm text-muted-foreground">
               {t.customers.statementInvoicesTotal}

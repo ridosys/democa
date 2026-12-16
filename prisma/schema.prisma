@@ -57,6 +57,8 @@ model Waiter {
 }
 
 enum PermissionKey {
+  ECOMMERCE_VIEW
+  ECOMMERCE_MANAGE
   PRODUCTS_VIEW
   PRODUCTS_MANAGE
   ORDERS_VIEW
@@ -213,6 +215,7 @@ enum ProductStatus {
 }
 
 model Product {
+  listing StoreListing?
   id                    String                 @id @default(cuid())
   name                  String
   slug                  String                 @unique
@@ -334,6 +337,7 @@ enum OrderType {
 }
 
 enum OrderSource {
+  ECOMMERCE
   STAFF
   QR
 }
@@ -411,6 +415,7 @@ model CafeOrderRequestItemOption {
 }
 
 model Order {
+  online WebOrder?
   id            String      @id @default(cuid())
   orderNumber   String      @unique
   customerId    String?
@@ -442,6 +447,7 @@ model Order {
 }
 
 model OrderItem {
+  onlineName String?
   id        String            @id @default(cuid())
   orderId   String
   order     Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -899,4 +905,98 @@ model PurchaseReturnItem {
   @@index([purchaseReturnId])
   @@index([purchaseOrderItemId])
   @@index([productId])
+}
+
+model Store {
+  id String @id @default("main")
+  draft Json
+  live Json?
+  revision Int @default(0)
+  published Boolean @default(false)
+  updatedAt DateTime @updatedAt
+  revisions StoreRevision[]
+}
+
+model StoreRevision {
+  id String @id @default(cuid())
+  storeId String
+  store Store @relation(fields:[storeId], references:[id])
+  config Json
+  createdAt DateTime @default(now())
+  @@index([storeId,createdAt])
+}
+
+model StoreListing {
+  productId String @id
+  product Product @relation(fields:[productId], references:[id], onDelete:Cascade)
+  visible Boolean @default(false)
+  starts DateTime?
+  ends DateTime?
+  slug String @unique
+  price Decimal? @db.Decimal(10,2)
+  compare Decimal? @db.Decimal(10,2)
+  featured Boolean @default(false)
+  content Json
+  @@index([visible,starts,ends])
+}
+
+enum WebStage {
+  PENDING
+  CONFIRMED
+  PREPARING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  RETURNED
+}
+
+model WebOrder {
+  orderId String @id
+  order Order @relation(fields:[orderId],references:[id],onDelete:Restrict)
+  requestId String @unique
+  fingerprint String
+  tokenHash String @unique
+  stage WebStage @default(PENDING)
+  carrier String?
+  tracking String?
+  address Json
+  payment String
+  shipping Decimal @db.Decimal(10,2)
+  discount Decimal @db.Decimal(10,2)
+  expires DateTime?
+  consumedAt DateTime?
+  releasedAt DateTime?
+  couponId String?
+  coupon StoreCoupon? @relation(fields:[couponId],references:[id])
+  buyer String
+  @@index([stage,expires])
+  @@index([couponId,buyer])
+}
+
+model StoreCoupon {
+  id String @id @default(cuid())
+  code String @unique
+  active Boolean @default(true)
+  kind String
+  value Decimal @db.Decimal(10,2)
+  minimum Decimal @db.Decimal(10,2)
+  starts DateTime?
+  ends DateTime?
+  maximum Int?
+  perBuyer Int?
+  productId String?
+  categoryId String?
+  orders WebOrder[]
+}
+
+model StoreThrottle {
+  id String @id
+  count Int @default(1)
+  until DateTime
+  @@index([until])
+}
+
+model StoreSubscriber {
+  email String @id
+  createdAt DateTime @default(now())
 }

@@ -1,4 +1,5 @@
 "use client";
+import { useActivity } from "@/hooks/use-activity";
 
 import { useState } from "react";
 import Image from "next/image";
@@ -27,6 +28,7 @@ export function CloudinaryUploader({
   maxImages?: number;
 }) {
   const [isUploading, setIsUploading] = useState(false);
+  useActivity(isUploading);
   const t = useT();
 
   async function handleFiles(fileList: FileList | null) {
@@ -83,7 +85,15 @@ export function CloudinaryUploader({
   }
 
   return (
-    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+    <div className="grid grid-cols-3 gap-2 rounded-xl sm:grid-cols-4"
+      onDragOver={event => event.preventDefault()}
+      onDrop={event => {
+        event.preventDefault();
+        if (isUploading || event.currentTarget.closest("fieldset:disabled")) return;
+        const files = event.dataTransfer.files;
+        if (Array.from(files).every(file => file.type.startsWith("image/"))) void handleFiles(files);
+        else toast.error(t.common.imageUploadFailedError);
+      }}>
       {value.map((image, index) => (
         <div
           key={image.publicId}
@@ -98,15 +108,17 @@ export function CloudinaryUploader({
           />
           <button
             type="button"
+            aria-label={t.common.delete + " " + (index + 1)}
+            disabled={isUploading}
             onClick={() => removeAt(index)}
-            className="absolute top-1 inset-e-1 rounded-full bg-black/60 p-1 text-white opacity-0 transition-opacity group-hover:opacity-100"
+            className="absolute top-1 inset-e-1 rounded-full bg-black/60 p-2 text-white transition-colors hover:bg-black"
           >
             <X className="size-3" />
           </button>
         </div>
       ))}
       {value.length < maxImages && (
-        <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-muted-foreground hover:bg-muted/50">
+        <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed focus-within:ring-2 focus-within:ring-primary text-muted-foreground hover:bg-muted/50">
           {isUploading ? (
             <Loader2 className="size-5 animate-spin" />
           ) : (
@@ -117,7 +129,7 @@ export function CloudinaryUploader({
             type="file"
             accept="image/*"
             multiple
-            className="hidden"
+            className="sr-only"
             disabled={isUploading}
             onChange={(event) => {
               void handleFiles(event.target.files);

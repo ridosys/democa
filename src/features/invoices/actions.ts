@@ -1,5 +1,6 @@
 "use server";
 
+import { consume, takeStock } from "@/features/store/transactions";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -105,7 +106,7 @@ export async function createInvoice(
   },
 ): Promise<ActionResult & { invoiceId?: string }> {
   const access = await requirePermission(
-    options?.permission ?? "INVOICES_MANAGE",
+    options?.permission === "POS_MANAGE" ? "POS_MANAGE" : "INVOICES_MANAGE",
   );
   if (!access.ok) return { error: access.error };
   const t = await getDictionary();
@@ -124,6 +125,11 @@ export async function createInvoice(
   if (!parsed.success) return { error: t.invoices.validationError };
 
   const linkedOrderId = parsed.data.orderId || null;
+  if (linkedOrderId && await prisma.webOrder.findUnique({
+    where: {orderId: linkedOrderId}, select: {orderId:true},
+  })) {
+    return {error:t.orders.onlineOrderNotice};
+  }
 
   // An invoice tied to an already-COMPLETED order must not re-deduct that
   // order's stock — it was booked OUT when the order completed. Skip the
@@ -243,18 +249,7 @@ export async function createInvoice(
         ? []
         : parsed.data.items.filter((item) => item.productId);
       for (const item of stockItems) {
-        if (options?.allowNegativeStock) {
-          await tx.product.update({
-            where: { id: item.productId! },
-            data: { quantity: { decrement: item.quantity } },
-          });
-        } else {
-          const updated = await tx.product.updateMany({
-            where: { id: item.productId!, quantity: { gte: item.quantity } },
-            data: { quantity: { decrement: item.quantity } },
-          });
-          if (updated.count !== 1) throw new Error("INSUFFICIENT_STOCK");
-        }
+        await takeStock(tx, item.productId!, item.quantity, !!options?.allowNegativeStock);
         await tx.inventoryMovement.create({
           data: {
             productId: item.productId!,
@@ -350,6 +345,9 @@ export async function updateInvoice(
     },
   });
   if (!existing) return { error: t.invoices.notFoundError };
+  if (existing.orderId && await prisma.webOrder.findUnique({
+    where: {orderId:existing.orderId}, select:{orderId:true},
+  })) return {error:t.orders.onlineOrderNotice};
 
   // Editing rewrites every item row from scratch (delete + recreate below),
   // but a sales return references its original InvoiceItem row with a
@@ -428,18 +426,7 @@ export async function updateInvoice(
         if (delta > 0) {
           // More of this product is on the invoice now — reserve the extra
           // stock, same as a fresh sale of that quantity.
-          if (options?.allowNegativeStock) {
-            await tx.product.update({
-              where: { id: productId },
-              data: { quantity: { decrement: delta } },
-            });
-          } else {
-            const updated = await tx.product.updateMany({
-              where: { id: productId, quantity: { gte: delta } },
-              data: { quantity: { decrement: delta } },
-            });
-            if (updated.count !== 1) throw new Error("INSUFFICIENT_STOCK");
-          }
+          await takeStock(tx, productId, delta, !!options?.allowNegativeStock);
           await tx.inventoryMovement.create({
             data: {
               productId,
@@ -643,6 +630,7 @@ async function reverseInvoiceOnDelete(
       SELECT "id" FROM "Order" WHERE "id" = ${invoice.orderId} FOR UPDATE
     `;
     orderStillExists = lockedOrder.length > 0;
+    if (await tx.webOrder.findUnique({where:{orderId:invoice.orderId}})) throw Error("Use a sales return for online invoices");
   }
 
   await reverseInvoiceStockOnDelete(tx, invoice);
@@ -956,6 +944,7 @@ export async function getOrCreateInvoiceForOrder(
     language: InvoiceLanguage;
     payments: { method: PaymentMethod; amount: number }[];
     excessToBalance?: boolean;
+    expectedOrderVersion?: string;
     /** Skip the dashboard redirect and return { invoiceId } instead — for
      * callers outside /dashboard (e.g. the Cafe Caisse checkout) whose role
      * may not hold dashboard access at all, same escape hatch createInvoice
@@ -972,16 +961,22 @@ export async function getOrCreateInvoiceForOrder(
   });
 
   if (existing) {
+    if (options.expectedOrderVersion) return {error:t.invoices.paymentError};
     if (options.redirect === false) return { success: true, invoiceId: existing.id };
     redirect(`/dashboard/invoices/${existing.id}`);
   }
 
   const order = await prisma.order.findUnique({
     where: { id: orderId },
-    include: { items: { include: { product: true, options: true } } },
+    include: { online:true, items: { include: { product: true, options: true } } },
   });
   if (!order) return { error: t.invoices.orderNotFoundError };
 
+  if (options.expectedOrderVersion && options.expectedOrderVersion !== order.updatedAt.toISOString())
+    return {error:t.invoices.paymentError};
+  if (order.online && (!(await requireFeatureForAction("ECOMMERCE")).ok ||
+    !(await hasPermission("ECOMMERCE_MANAGE")) || !(await hasPermission("ECOMMERCE_VIEW")) ||
+    !(await hasPermission("ORDERS_MANAGE")) || !(await hasPermission("ORDERS_VIEW")))) return {error:t.common.insufficientPermissionError};
   const payments = options.payments.filter((line) => line.amount > 0);
 
   if (payments.some((line) => line.method === "BALANCE") && !order.customerId) {
@@ -1016,7 +1011,16 @@ export async function getOrCreateInvoiceForOrder(
         where: { orderId },
         select: { id: true },
       });
-      if (alreadyInvoiced) return alreadyInvoiced.id;
+      if (alreadyInvoiced) {
+        if (options.expectedOrderVersion) throw Error("ORDER_CHANGED");
+        return alreadyInvoiced.id;
+      }
+      // The line snapshots were read before the lock. An online order may
+      // have been edited while this request waited for the reservation.
+      if (order.online) {
+        const current = await tx.order.findUniqueOrThrow({where:{id:orderId},select:{updatedAt:true}});
+        if (current.updatedAt.getTime() !== order.updatedAt.getTime()) throw Error("ORDER_CHANGED");
+      }
 
       // Did the order already move stock? It reaches COMPLETED only via a
       // stock OUT (updateOrderStatus, or a just-committed invoice), so a
@@ -1041,7 +1045,7 @@ export async function getOrCreateInvoiceForOrder(
           items: {
             create: order.items.map((item, index) => ({
               productId: item.productId,
-              name: item.product.name,
+              name: item.onlineName ?? item.product.name,
               quantity: item.quantity,
               unitPrice: item.price,
               position: index + 1,
@@ -1085,15 +1089,16 @@ export async function getOrCreateInvoiceForOrder(
         });
       }
 
-      if (!orderAlreadyAffectedStock) {
+      if (order.online) {
+        await consume(tx,orderId,created.id);
+        const adjustments = [
+          {name:options.language==="AR"?"الشحن":options.language==="FR"?"Livraison":"Shipping",unitPrice:order.online.shipping},
+          {name:options.language==="AR"?"الخصم":options.language==="FR"?"Remise":"Discount",unitPrice:order.online.discount.negated()},
+        ].filter(line=>!line.unitPrice.isZero());
+        if(adjustments.length) await tx.invoiceItem.createMany({data:adjustments.map((line,i)=>({...line,quantity:1,invoiceId:created.id,position:order.items.length+i+1}))});
+      } else if (!orderAlreadyAffectedStock) {
         for (const item of order.items) {
-          // Stock is no longer a hard gate here — an order can be invoiced
-          // even if it oversold, same as this dialog already allows a
-          // customer's balance to go negative rather than blocking.
-          await tx.product.updateMany({
-            where: { id: item.productId },
-            data: { quantity: { decrement: item.quantity } },
-          });
+          await takeStock(tx,item.productId,item.quantity,true);
           await tx.inventoryMovement.create({
             data: {
               productId: item.productId,
@@ -1144,7 +1149,7 @@ export async function getOrCreateInvoiceForOrder(
 
 export async function recordPayment(
   invoiceId: string,
-  input: { amount: number; method: PaymentMethod; note?: string },
+  input: { amount: number; method: PaymentMethod; note?: string; expectedPaid?: string },
 ): Promise<ActionResult> {
   const access = await requirePermission("INVOICES_MANAGE");
   if (!access.ok) return { error: access.error };
@@ -1166,6 +1171,9 @@ export async function recordPayment(
 
   const total = Number(invoice.total);
   const newPaidAmount = Number(invoice.paidAmount) + input.amount;
+  if (input.expectedPaid !== undefined &&
+      (invoice.paidAmount.toFixed(2) !== input.expectedPaid || newPaidAmount > total + 0.005))
+    return {error:t.invoices.invalidAmountError};
   const paymentStatus = computePaymentStatus(total, newPaidAmount);
 
   const allPayments = [
@@ -1190,7 +1198,7 @@ export async function recordPayment(
         },
       });
       await tx.invoice.update({
-        where: { id: invoiceId },
+        where: { id: invoiceId, paidAmount:invoice.paidAmount, total:invoice.total },
         data: {
           paidAmount: newPaidAmount,
           paymentStatus,
@@ -1457,6 +1465,7 @@ export async function updatePayment(
   }
 
   revalidatePath(`/dashboard/invoices/${invoice.id}`);
+  if (invoice.orderId) revalidatePath("/dashboard/ecommerce/orders");
   revalidatePath("/dashboard/invoices");
   revalidatePath("/dashboard");
   if (invoice.customerId) {
@@ -1534,6 +1543,7 @@ export async function deletePayment(
   }
 
   revalidatePath(`/dashboard/invoices/${invoice.id}`);
+  if (invoice.orderId) revalidatePath("/dashboard/ecommerce/orders");
   revalidatePath("/dashboard/invoices");
   revalidatePath("/dashboard");
   if (invoice.customerId) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   Area,
   AreaChart,
@@ -11,8 +12,6 @@ import { TrendingUp } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
   type ChartConfig,
@@ -23,6 +22,7 @@ import { useLocale } from "@/i18n/locale-provider";
 
 export function RevenueTrendChart({ data }: { data: TrendPoint[] }) {
   const { locale, t } = useLocale();
+  const [hidden, setHidden] = useState({ sales: false, purchases: false });
   const hasData = data.some((d) => d.sales > 0 || d.purchases > 0);
 
   const chartConfig = {
@@ -32,11 +32,22 @@ export function RevenueTrendChart({ data }: { data: TrendPoint[] }) {
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="flex flex-wrap items-center justify-between gap-2">
         <CardTitle className="flex items-center gap-2">
           <TrendingUp className="size-4 text-muted-foreground" />
           {t.dashboard.revenueVsPurchases}
         </CardTitle>
+        {hasData && <div className="flex flex-wrap gap-2">
+          {(["sales","purchases"] as const).map(key => (
+            <button type="button" key={key} aria-pressed={!hidden[key]}
+              disabled={!hidden[key] && hidden[key === "sales" ? "purchases" : "sales"]}
+              className="flex min-h-9 items-center gap-2 rounded-lg border px-3 text-xs aria-pressed:bg-muted aria-[pressed=false]:line-through"
+              onClick={() => setHidden({...hidden,[key]:!hidden[key]})}>
+              <span className="size-2.5 rounded-full" style={{background:chartConfig[key].color}} />
+              {chartConfig[key].label}
+            </button>
+          ))}
+        </div>}
       </CardHeader>
       <CardContent>
         {hasData ? (
@@ -44,11 +55,11 @@ export function RevenueTrendChart({ data }: { data: TrendPoint[] }) {
             <AreaChart data={data} margin={{ top: 5, right: 10, left: 10, bottom: 0 }}>
               <defs>
                 <linearGradient id="fillSales" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="var(--color-sales)" stopOpacity={0.35} />
+                  <stop offset="5%" stopColor="var(--color-sales)" stopOpacity={0.16} />
                   <stop offset="95%" stopColor="var(--color-sales)" stopOpacity={0.02} />
                 </linearGradient>
                 <linearGradient id="fillPurchases" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="var(--color-purchases)" stopOpacity={0.35} />
+                  <stop offset="5%" stopColor="var(--color-purchases)" stopOpacity={0.16} />
                   <stop offset="95%" stopColor="var(--color-purchases)" stopOpacity={0.02} />
                 </linearGradient>
               </defs>
@@ -64,8 +75,8 @@ export function RevenueTrendChart({ data }: { data: TrendPoint[] }) {
                 tickLine={false}
                 axisLine={false}
                 tickMargin={8}
-                width={48}
-                tickFormatter={(value: number) => value.toLocaleString(locale)}
+                width={62}
+                tickFormatter={(value: number) => value.toLocaleString(locale, { notation: "compact" })}
               />
               <ChartTooltip
                 content={
@@ -84,24 +95,24 @@ export function RevenueTrendChart({ data }: { data: TrendPoint[] }) {
                 }
               />
               <Area
-                dataKey="sales"
+                dataKey="sales" hide={hidden.sales} isAnimationActive={false}
                 type="monotone"
                 fill="url(#fillSales)"
                 stroke="var(--color-sales)"
                 strokeWidth={2}
               />
               <Area
-                dataKey="purchases"
+                dataKey="purchases" hide={hidden.purchases} isAnimationActive={false}
                 type="monotone"
                 fill="url(#fillPurchases)"
                 stroke="var(--color-purchases)"
                 strokeWidth={2}
               />
-              <ChartLegend content={<ChartLegendContent />} />
+
             </AreaChart>
           </ChartContainer>
         ) : (
-          <div className="flex h-72 items-center justify-center text-sm text-muted-foreground">
+          <div className="flex h-32 items-center justify-center text-sm text-muted-foreground">
             {t.dashboard.noDataInPeriod}
           </div>
         )}

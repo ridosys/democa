@@ -22,7 +22,7 @@ export default async function AccessDeniedPage({
       : t.accessDenied.description;
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-24 text-center">
+    <div className="flex flex-1 flex-col items-center justify-center mx-auto max-w-lg gap-4 rounded-2xl border bg-card px-5 py-12 text-center">
       <div className="flex size-16 items-center justify-center rounded-2xl bg-destructive/10">
         <ShieldX className="size-8 text-destructive" />
       </div>

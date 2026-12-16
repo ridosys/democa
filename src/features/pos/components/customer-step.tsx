@@ -76,7 +76,7 @@ export function CustomerStep({
   return (
     <div
       ref={scrollRef}
-      className="flex w-full flex-1 flex-col gap-6 overflow-y-auto p-6"
+      className="flex w-full flex-1 flex-col gap-4 overflow-y-auto p-2 sm:p-4"
     >
       <Stepper t={t} />
 
@@ -105,7 +105,7 @@ export function CustomerStep({
               {t.pos.noCustomersFound}
             </p>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] gap-3">
               {results.map((customer) => (
                 <CustomerCard
                   key={customer.id}

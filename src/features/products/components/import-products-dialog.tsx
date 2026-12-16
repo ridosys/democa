@@ -1,4 +1,5 @@
 "use client";
+import { useActivity } from "@/hooks/use-activity";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -95,6 +96,7 @@ export function ImportProductsDialog() {
   const [file, setFile] = useState<File | null>(null);
   const [inputKey, setInputKey] = useState(0);
   const [isImporting, setIsImporting] = useState(false);
+  useActivity(isImporting);
   const [progress, setProgress] = useState<ProgressState | null>(null);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [fatalError, setFatalError] = useState<string | null>(null);
@@ -396,7 +398,7 @@ export function ImportProductsDialog() {
                     </span>
                   </p>
                 )}
-                <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                <div role="progressbar" aria-label={t.common.loading} aria-valuenow={progress.processed} aria-valuemax={progress.total || 1} className="h-2 w-full overflow-hidden rounded-full bg-muted">
                   <div
                     className="h-full bg-primary transition-all"
                     style={{ width: `${percent}%` }}

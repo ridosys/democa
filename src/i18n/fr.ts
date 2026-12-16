@@ -1,5 +1,21 @@
 export const fr = {
   common: {
+    increase: "Augmenter la quantité",
+    decrease: "Réduire la quantité",
+    navigation: "Navigation",
+    toggleSidebar: "Afficher ou masquer le menu",
+    close: "Fermer",
+    allItems: "Tous",
+    findPage: "Rechercher une page",
+    toggleTheme: "Changer de thème",
+    alerts: "Alertes",
+    compactRows: "Lignes compactes",
+    visibleColumns: "Colonnes visibles",
+    resetFilters: "Effacer les filtres",
+    productDetails: "Détails du produit",
+    pricing: "Tarification",
+    overview: "Vue d’ensemble",
+    sortPage: "Trier cette page",
     save: "Enregistrer",
     cancel: "Annuler",
     delete: "Supprimer",
@@ -77,6 +93,7 @@ export const fr = {
     unknownEmployee: "Inconnu",
     deletePasswordError: "Mot de passe incorrect",
     unsavedChanges: "Modifications non enregistrées",
+    discardChanges: "Abandonner",
     unsavedChangesLeaveConfirm:
       "Vous avez des modifications non enregistrées. Si vous quittez cette page, vos changements pourraient être perdus. Continuer ?",
   },
@@ -432,6 +449,8 @@ export const fr = {
     },
   },
   products: {
+    showOnline: "Afficher en boutique",
+    showOnlineHint: "Le produit actif apparaît pendant la période prévue si la boutique est publiée.",
     addProduct: "Ajouter un produit",
     searchPlaceholder: "Rechercher par nom, SKU ou code-barres...",
     stockFilterLabel: "État du stock",
@@ -640,6 +659,7 @@ export const fr = {
     customerNotFoundError: "Client introuvable",
     productNotFoundError: "Un des produits est introuvable",
     createError: "Une erreur s'est produite lors de la création de la commande",
+    onlineOrderNotice: "Gérez cette commande dans Boutique en ligne → Commandes.",
     cannotDeleteLinkedError:
       "Cette commande ne peut pas être supprimée car elle est liée à une facture antérieure",
     bulkDeleteErrorTemplate:
@@ -1698,6 +1718,7 @@ export const fr = {
       SUPPLIERS: "Fournisseurs",
       EXPENSES: "Dépenses",
       REPORTS: "Rapports",
+      ECOMMERCE: "Boutique en ligne",
       RETURNS: "Retours",
     },
   },
@@ -1788,6 +1809,10 @@ export const fr = {
     },
     business: {
       validationError: "Veuillez vérifier les données saisies",
+      intro: "Choisissez votre type d’activité et les fonctionnalités disponibles pour votre boutique.",
+      saveChanges: "Enregistrer les modifications",
+      featureColumn: "Fonctionnalité",
+      builtInNames: { RETAIL: "Commerce de détail", CAFE: "Café" },
       typeTitle: "Type d'activité",
       typeDescription:
         "Le type d'activité actif détermine l'ensemble des fonctionnalités activées par défaut pour cette installation. Ajoutez vos propres types ci-dessous et définissez les valeurs par défaut de chacun dans la grille des fonctionnalités.",
@@ -1852,6 +1877,7 @@ export const fr = {
           label: "Clients",
           description: "Rend la section Clients (/dashboard/customers) accessible.",
         },
+        ECOMMERCE: { label: "Boutique en ligne", description: "Activez la vente en ligne. La publication est indépendante." },
         WAITERS: {
           label: "Serveurs",
           description:

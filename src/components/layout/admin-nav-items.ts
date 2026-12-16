@@ -25,7 +25,7 @@ import type { Dictionary } from "@/i18n/dictionaries";
 import type { PermissionKey } from "@/lib/permission-modules";
 import type { FeatureKey } from "@/lib/feature-catalog";
 
-export type AdminNavBadgeKey = "pendingOrders" | "lowStock" | "unpaidInvoices";
+export type AdminNavBadgeKey = "onlineOrders" | "pendingOrders" | "lowStock" | "unpaidInvoices";
 
 export type AdminNavItem = {
   href: string;
@@ -81,6 +81,10 @@ export function getAdminNavGroups(
           permission: "DASHBOARD_VIEW",
         },
       ],
+    },
+    {
+      label: t.settings.business.features.ECOMMERCE.label,
+      items: [{href:"/dashboard/ecommerce", label:t.settings.business.features.ECOMMERCE.label, icon:Store, badgeKey:"onlineOrders", permission:"ECOMMERCE_VIEW",requiredFeature:"ECOMMERCE"}],
     },
     {
       label: t.admin.groups.catalog,

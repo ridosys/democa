@@ -121,7 +121,7 @@ export function PermissionMatrix({
 
       {/* Dashboard / POS filter — grouping only, switching never clears
           selected permissions. A role can hold both sets. */}
-      <div className="inline-flex rounded-lg border p-0.5 text-sm">
+      <div className="inline-flex flex-wrap rounded-lg border p-0.5 text-sm">
         {(["dashboard", "pos"] as const).map((key) => (
           <button
             key={key}
@@ -160,20 +160,20 @@ export function PermissionMatrix({
           {dashOpen && (
             <div
               className={cn(
-                "overflow-x-auto rounded-lg border",
+                "max-h-[55dvh] overflow-auto rounded-xl border",
                 fullAccess && "opacity-70",
               )}
             >
-              <table className="w-full text-sm">
-                <thead className="bg-muted/50">
+              <table className="w-full text-sm [&_tbody_tr:hover]:bg-muted/40">
+                <thead className="sticky top-0 z-10 bg-muted">
                   <tr>
                     <th className="p-2 text-start font-medium">
                       {t.roles.moduleColumn}
                     </th>
-                    <th className="p-2 text-center font-medium">
+                    <th className="p-3 text-center font-medium">
                       {t.roles.viewColumn}
                     </th>
-                    <th className="p-2 text-center font-medium">
+                    <th className="p-3 text-center font-medium">
                       {t.roles.manageColumn}
                     </th>
                   </tr>
@@ -183,7 +183,7 @@ export function PermissionMatrix({
                     <td className="p-2 font-medium">
                       {t.roles.dashboardViewPermission}
                     </td>
-                    <td className="p-2 text-center">
+                    <td className="p-3 text-center">
                       <Checkbox
                         disabled={fullAccess}
                         checked={isChecked("DASHBOARD_VIEW")}
@@ -193,7 +193,7 @@ export function PermissionMatrix({
                         aria-label={t.roles.dashboardViewPermission}
                       />
                     </td>
-                    <td className="p-2 text-center text-muted-foreground">—</td>
+                    <td className="p-3 text-center text-muted-foreground">—</td>
                   </tr>
                   {PERMISSION_MODULE_KEYS.map((moduleKey) => {
                     const viewPermission = moduleViewPermission(moduleKey);
@@ -202,7 +202,7 @@ export function PermissionMatrix({
                     return (
                       <tr key={moduleKey} className="border-t">
                         <td className="p-2">{moduleLabel}</td>
-                        <td className="p-2 text-center">
+                        <td className="p-3 text-center">
                           <Checkbox
                             disabled={fullAccess}
                             checked={isChecked(viewPermission)}
@@ -212,7 +212,7 @@ export function PermissionMatrix({
                             aria-label={`${moduleLabel} — ${t.roles.viewColumn}`}
                           />
                         </td>
-                        <td className="p-2 text-center">
+                        <td className="p-3 text-center">
                           <Checkbox
                             disabled={fullAccess}
                             checked={isChecked(managePermission)}
@@ -229,8 +229,8 @@ export function PermissionMatrix({
                     <td className="p-2 font-medium">
                       {t.roles.usersManagePermission}
                     </td>
-                    <td className="p-2 text-center text-muted-foreground">—</td>
-                    <td className="p-2 text-center">
+                    <td className="p-3 text-center text-muted-foreground">—</td>
+                    <td className="p-3 text-center">
                       <Checkbox
                         disabled={fullAccess}
                         checked={isChecked("USERS_MANAGE")}
@@ -245,8 +245,8 @@ export function PermissionMatrix({
                     <td className="p-2 font-medium">
                       {t.roles.settingsManagePermission}
                     </td>
-                    <td className="p-2 text-center text-muted-foreground">—</td>
-                    <td className="p-2 text-center">
+                    <td className="p-3 text-center text-muted-foreground">—</td>
+                    <td className="p-3 text-center">
                       <Checkbox
                         disabled={fullAccess}
                         checked={isChecked("SETTINGS_MANAGE")}

@@ -12,6 +12,7 @@ export async function getProductsPage({
   query,
   page,
   categoryId,
+  brandId,
   status,
   stock,
   sort = "newest",
@@ -19,6 +20,7 @@ export async function getProductsPage({
   query?: string;
   page: number;
   categoryId?: string;
+  brandId?: string;
   status?: "ACTIVE" | "INACTIVE";
   stock?: ProductStockFilter;
   sort?: ProductQuantitySort;
@@ -34,6 +36,7 @@ export async function getProductsPage({
         }
       : {}),
     ...(categoryId ? { categoryId } : {}),
+    ...(brandId ? { brandId } : {}),
     ...(status ? { status } : {}),
     ...(stock === "low"
       ? { quantity: { lte: prisma.product.fields.minStockLevel } }
@@ -92,6 +95,7 @@ export async function getProductById(id: string) {
       id: true,
       name: true,
       slug: true,
+      listing: { select: { visible: true } },
       sku: true,
       barcode: true,
       description: true,

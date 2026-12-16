@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
+import { useTransition } from "@/hooks/use-activity";
 import { Loader2, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {

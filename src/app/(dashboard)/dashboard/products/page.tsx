@@ -1,3 +1,4 @@
+import { canManageListings } from "@/features/store/service";
 import Link from "next/link";
 import { Plus, Package } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
@@ -27,6 +28,8 @@ export default async function ProductsPage({
     q?: string;
     new?: string;
     edit?: string;
+    category?: string;
+    brand?: string;
     stock?: string;
     sort?: string;
   }>;
@@ -48,12 +51,14 @@ export default async function ProductsPage({
     { items, total, pageSize },
     categoryOptions,
     brandOptions,
+    allowListing,
     editingProduct,
   ] = await Promise.all([
     getDictionary(),
-    getProductsPage({ query, page, stock, sort }),
+    getProductsPage({ query, page, stock, sort, categoryId: params.category, brandId: params.brand }),
     getCategoryOptions(),
     getBrandOptions(),
+    params.edit || params.new === "1" ? canManageListings() : false,
     params.edit ? getProductById(params.edit) : Promise.resolve(null),
   ]);
 
@@ -61,6 +66,8 @@ export default async function ProductsPage({
 
   function buildHref(extra: Record<string, string>) {
     const sp = new URLSearchParams();
+    if (params.category) sp.set("category", params.category);
+    if (params.brand) sp.set("brand", params.brand);
     if (query) sp.set("q", query);
     if (page > 1) sp.set("page", String(page));
     if (stock !== "all") sp.set("stock", stock);
@@ -85,9 +92,9 @@ export default async function ProductsPage({
           </div>
         }
       />
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <DataTableSearch placeholder={t.products.searchPlaceholder} />
-        <ProductsFilterBar />
+      <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3">
+        <DataTableSearch key={query ?? ""} placeholder={t.products.searchPlaceholder} />
+        <ProductsFilterBar categories={categoryOptions} brands={brandOptions} />
       </div>
       {items.length === 0 ? (
         <EmptyState
@@ -105,6 +112,8 @@ export default async function ProductsPage({
             basePath="/dashboard/products"
             searchParams={{
               q: query,
+              category: params.category,
+              brand: params.brand,
               stock: stock === "all" ? undefined : stock,
               sort: sort === "newest" ? undefined : sort,
             }}
@@ -114,6 +123,7 @@ export default async function ProductsPage({
       <ProductFormSheet
         key={editingProduct?.id ?? (params.new ? "new" : "closed")}
         open={isSheetOpen}
+        showOnline={allowListing ? editingProduct?.listing?.visible ?? false : undefined}
         product={
           editingProduct && {
             ...editingProduct,

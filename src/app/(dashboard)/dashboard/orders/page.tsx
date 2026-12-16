@@ -1,3 +1,4 @@
+import {hasFeature} from "@/lib/features";
 import Link from "next/link";
 import { Plus, ShoppingCart } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
@@ -26,6 +27,7 @@ export default async function OrdersPage({
   searchParams: Promise<{
     page?: string;
     q?: string;
+    source?: string;
     status?: string;
     from?: string;
     to?: string;
@@ -48,7 +50,7 @@ export default async function OrdersPage({
 
   const [t, { items, total, pageSize }] = await Promise.all([
     getDictionary(),
-    getOrdersPage({ query, status, from, to, invoiceFilter, page }),
+    getOrdersPage({ source:params.source,query, status, from, to, invoiceFilter, page }),
   ]);
 
   return (
@@ -65,7 +67,7 @@ export default async function OrdersPage({
       />
       <div className="space-y-3">
         <DataTableSearch placeholder={t.orders.searchPlaceholder} />
-        <OrdersFilterBar />
+        <OrdersFilterBar storeEnabled={await hasFeature("ECOMMERCE")} />
       </div>
       {items.length === 0 ? (
         <EmptyState
@@ -85,6 +87,7 @@ export default async function OrdersPage({
             basePath="/dashboard/orders"
             searchParams={{
               q: query,
+              source:params.source,
               status: params.status,
               from,
               to,

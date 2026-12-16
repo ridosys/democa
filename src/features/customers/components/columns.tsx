@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useTransition } from "@/hooks/use-activity";
 import { toast } from "sonner";
 import { Pencil, UserCircle, Star } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";

@@ -50,7 +50,7 @@ export default async function CaisseTablesPage() {
   const tables = tablesEnabled ? await getTablesWithOpenOrders() : [];
 
   return (
-    <div className="min-h-dvh space-y-6 pb-6">
+    <div className="cash-desk min-h-dvh space-y-4 pb-6">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b bg-card px-4">
         <div className="flex shrink-0 items-center gap-2">
           <BrandMark size="md" logoUrl={settings.logoUrl} />

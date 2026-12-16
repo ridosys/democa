@@ -1,5 +1,7 @@
 "use server";
 
+import { canManageListings } from "@/features/store/service";
+import { emptyListing, slug as listingSlug } from "@/features/store/config";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requirePermission, hasPermission } from "@/lib/permissions";
@@ -36,7 +38,11 @@ export async function createProduct(input: unknown): Promise<ActionResult> {
   const parsed = productSchema.safeParse(input);
   if (!parsed.success) return { error: t.products.validationError };
 
-  const { images, ...data } = parsed.data;
+  const { images, showOnline, ...data } = parsed.data;
+  if (showOnline !== undefined && !(await canManageListings()))
+    return { error: t.common.insufficientPermissionError };
+  if (showOnline && !listingSlug.safeParse(data.slug).success)
+    return { error: t.products.validationError };
 
   try {
     await prisma.product.create({
@@ -46,6 +52,9 @@ export async function createProduct(input: unknown): Promise<ActionResult> {
         description: data.description || null,
         brandId: data.brandId || null,
         createdById: access.adminId,
+        listing: showOnline
+          ? { create: { visible: true, slug: data.slug, content: emptyListing } }
+          : undefined,
         images: {
           create: images.map((image, index) => ({
             publicId: image.publicId,
@@ -78,6 +87,7 @@ export async function createProduct(input: unknown): Promise<ActionResult> {
 
   revalidatePath("/dashboard/products");
   revalidatePath("/products");
+  if (showOnline !== undefined) revalidatePath("/", "layout");
   return { success: true };
 }
 
@@ -92,7 +102,11 @@ export async function updateProduct(
   const parsed = productSchema.safeParse(input);
   if (!parsed.success) return { error: t.products.validationError };
 
-  const { images, ...data } = parsed.data;
+  const { images, showOnline, ...data } = parsed.data;
+  if (showOnline !== undefined && !(await canManageListings()))
+    return { error: t.common.insufficientPermissionError };
+  if (showOnline && !listingSlug.safeParse(data.slug).success)
+    return { error: t.products.validationError };
 
   const existingProduct = await prisma.product.findUnique({ where: { id } });
   if (!existingProduct) return { error: t.products.notFoundError };
@@ -137,6 +151,12 @@ export async function updateProduct(
         where: { id },
         data: {
           ...data,
+          listing: showOnline === undefined ? undefined : showOnline
+            ? { upsert: {
+                create: { visible: true, slug: data.slug, content: emptyListing },
+                update: { visible: true },
+              } }
+            : { update: { visible: false } },
           barcode: data.barcode || null,
           description: data.description || null,
           brandId: data.brandId || null,
@@ -195,6 +215,7 @@ export async function updateProduct(
   revalidatePath("/dashboard/products");
   revalidatePath("/products");
   revalidatePath(`/products/${parsed.data.slug}`);
+  if (showOnline !== undefined) revalidatePath("/", "layout");
   if (quantityDelta !== 0 || purchasePriceChanged) {
     revalidatePath("/dashboard/inventory");
     revalidatePath("/dashboard");

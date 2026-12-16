@@ -140,7 +140,63 @@ export default async function DashboardPage({
         icon={LayoutDashboard}
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <AnalyticsFilterBar basePath="/dashboard" range={range} t={t} />
+
+      <div className="primary-metrics grid gap-3 md:grid-cols-3">
+        <StatCard
+          title={t.dashboardCards.periodRevenue}
+          value={summary.revenue}
+          icon={TrendingUp}
+          formatValue={(value) => formatCurrency(value, locale)}
+        />
+        <StatCard
+          title={t.dashboardCards.periodInvoices}
+          value={summary.invoiceCount}
+          icon={Receipt}
+          locale={locale}
+        />
+        <StatCard
+          title={t.dashboardCards.periodOrders}
+          value={summary.ordersCount}
+          icon={ShoppingCart}
+          locale={locale}
+        />
+      </div>
+
+      <RevenueTrendChart data={trend} />
+
+      <div className="metric-grid">
+        <StatCard
+          title={t.dashboardCards.avgInvoice}
+          value={summary.avgInvoice}
+          icon={Wallet}
+          formatValue={(value) => formatCurrency(value, locale)}
+        />
+        {customersEnabled && (
+          <StatCard
+            title={t.dashboardCards.newCustomers}
+            value={summary.newCustomers}
+            icon={UserPlus}
+            locale={locale}
+          />
+        )}
+        <StatCard
+          title={t.dashboardCards.periodPurchases}
+          value={summary.purchasesTotal}
+          icon={Truck}
+          formatValue={(value) => formatCurrency(value, locale)}
+        />
+        <StatCard
+          title={t.dashboard.totalExpenses}
+          value={totalExpenses}
+          icon={Receipt}
+          variant="warning"
+          formatValue={(value) => formatCurrency(value, locale)}
+        />
+      </div>
+
+      <h2 className="text-lg font-semibold">{t.common.overview}</h2>
+      <div className="metric-grid">
         <StatCard
           title={t.dashboardCards.totalProducts}
           value={stats.totalProducts}
@@ -210,57 +266,7 @@ export default async function DashboardPage({
         </div>
       )}
 
-      <AnalyticsFilterBar basePath="/dashboard" range={range} t={t} />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title={t.dashboardCards.periodRevenue}
-          value={summary.revenue}
-          icon={TrendingUp}
-          formatValue={(value) => formatCurrency(value, locale)}
-        />
-        <StatCard
-          title={t.dashboardCards.periodInvoices}
-          value={summary.invoiceCount}
-          icon={Receipt}
-          locale={locale}
-        />
-        <StatCard
-          title={t.dashboardCards.periodOrders}
-          value={summary.ordersCount}
-          icon={ShoppingCart}
-          locale={locale}
-        />
-        <StatCard
-          title={t.dashboardCards.avgInvoice}
-          value={summary.avgInvoice}
-          icon={Wallet}
-          formatValue={(value) => formatCurrency(value, locale)}
-        />
-        {customersEnabled && (
-          <StatCard
-            title={t.dashboardCards.newCustomers}
-            value={summary.newCustomers}
-            icon={UserPlus}
-            locale={locale}
-          />
-        )}
-        <StatCard
-          title={t.dashboardCards.periodPurchases}
-          value={summary.purchasesTotal}
-          icon={Truck}
-          formatValue={(value) => formatCurrency(value, locale)}
-        />
-        <StatCard
-          title={t.dashboard.totalExpenses}
-          value={totalExpenses}
-          icon={Receipt}
-          variant="warning"
-          formatValue={(value) => formatCurrency(value, locale)}
-        />
-      </div>
-
-      <RevenueTrendChart data={trend} />
 
       <div className={`grid gap-4 ${customersEnabled ? "lg:grid-cols-2" : ""}`}>
         <RankedListCard

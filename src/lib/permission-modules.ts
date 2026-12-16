@@ -21,6 +21,7 @@ export const PERMISSION_MODULE_KEYS = [
   "EXPENSES",
   "REPORTS",
   "RETURNS",
+  "ECOMMERCE",
 ] as const;
 
 export type PermissionModuleKey = (typeof PERMISSION_MODULE_KEYS)[number];

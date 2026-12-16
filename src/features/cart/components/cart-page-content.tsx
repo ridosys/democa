@@ -1,4 +1,5 @@
 "use client";
+import { useActivity } from "@/hooks/use-activity";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -60,6 +61,7 @@ export function CartPageContent() {
   const router = useRouter();
   const { cart, removeItem, updateQuantity, clearCart } = useCart();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  useActivity(isSubmitting);
   const [error, setError] = useState("");
   const [formData, setFormData] = useState(getInitialFormData);
   const { t } = useLocale();

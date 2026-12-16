@@ -1,4 +1,5 @@
 "use client";
+import { useActivity } from "@/hooks/use-activity";
 
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -35,6 +36,7 @@ export function WaiterImageUploader({
   const tp = t.waiters.photo;
   const inputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
+  useActivity(isUploading);
   const [preview, setPreview] = useState<string | null>(null);
 
   const shown = preview ?? value?.secureUrl ?? null;

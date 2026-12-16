@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useTransition } from "@/hooks/use-activity";
 import { Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {

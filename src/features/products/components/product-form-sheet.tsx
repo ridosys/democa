@@ -1,11 +1,13 @@
 "use client";
 
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { useTransition } from "react";
+import { useTransition } from "@/hooks/use-activity";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { useConfirmation } from "@/components/shared/confirmation";
+import { Store, Loader2 } from "lucide-react";
 import { FormSheet } from "@/components/shared/form-sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -128,12 +130,15 @@ export function ProductFormSheet({
   product,
   categoryOptions,
   brandOptions,
+  showOnline,
 }: {
+  showOnline?: boolean;
   open: boolean;
   product?: ProductRecord;
   categoryOptions: Option[];
   brandOptions: Option[];
 }) {
+  const ask = useConfirmation();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -148,6 +153,7 @@ export function ProductFormSheet({
   } = useForm<ProductInput, unknown, ProductOutput>({
     resolver: zodResolver(productSchema),
     defaultValues: {
+      showOnline,
       name: product?.name ?? "",
       slug: product?.slug ?? "",
       sku: product?.sku ?? "",
@@ -178,6 +184,7 @@ export function ProductFormSheet({
   }
 
   function onSubmit(values: ProductOutput) {
+    if (values.showOnline === showOnline) delete values.showOnline;
     startTransition(async () => {
       const result = product
         ? await updateProduct(product.id, values)
@@ -196,13 +203,19 @@ export function ProductFormSheet({
   return (
     <FormSheet
       open={open}
-      onOpenChange={(next) => {
-        if (!next) close();
+      onOpenChange={async (next) => {
+        if (next || isPending) return;
+        if (!isDirty || await ask({
+          title: t.common.unsavedChanges,
+          description: t.common.unsavedChangesLeaveConfirm,
+          discard: true,
+        })) close();
       }}
       title={product ? t.products.formTitleEdit : t.products.formTitleAdd}
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
       <fieldset disabled={isPending} className="contents space-y-4">
+        <h3 className="text-base font-semibold">{t.common.productDetails}</h3>
         <div className="space-y-2">
           <Label>{t.products.imagesLabel}</Label>
           <Controller
@@ -221,7 +234,7 @@ export function ProductFormSheet({
           <Label htmlFor="product-name">{t.products.nameLabel}</Label>
           <Input id="product-name" {...register("name")} />
           {errors.name && (
-            <p className="text-sm text-destructive">{errors.name.message}</p>
+            <p role="alert" className="text-sm text-destructive">{errors.name.message}</p>
           )}
         </div>
 
@@ -230,14 +243,14 @@ export function ProductFormSheet({
             <Label htmlFor="product-slug">{t.products.slugLabel}</Label>
             <Input id="product-slug" dir="ltr" {...register("slug")} />
             {errors.slug && (
-              <p className="text-sm text-destructive">{errors.slug.message}</p>
+              <p role="alert" className="text-sm text-destructive">{errors.slug.message}</p>
             )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="product-sku">{t.products.skuLabel}</Label>
             <Input id="product-sku" dir="ltr" {...register("sku")} />
             {errors.sku && (
-              <p className="text-sm text-destructive">{errors.sku.message}</p>
+              <p role="alert" className="text-sm text-destructive">{errors.sku.message}</p>
             )}
           </div>
         </div>
@@ -273,7 +286,7 @@ export function ProductFormSheet({
               )}
             />
             {errors.categoryId && (
-              <p className="text-sm text-destructive">
+              <p role="alert" className="text-sm text-destructive">
                 {errors.categoryId.message}
               </p>
             )}
@@ -297,6 +310,7 @@ export function ProductFormSheet({
           </div>
         </div>
 
+        <h3 className="form-divider">{t.admin.inventory}</h3>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
             <Label htmlFor="product-quantity">{t.products.quantityLabel}</Label>
@@ -308,7 +322,7 @@ export function ProductFormSheet({
               {...register("quantity")}
             />
             {errors.quantity && (
-              <p className="text-sm text-destructive">
+              <p role="alert" className="text-sm text-destructive">
                 {errors.quantity.message}
               </p>
             )}
@@ -323,13 +337,14 @@ export function ProductFormSheet({
               {...register("minStockLevel")}
             />
             {errors.minStockLevel && (
-              <p className="text-sm text-destructive">
+              <p role="alert" className="text-sm text-destructive">
                 {errors.minStockLevel.message}
               </p>
             )}
           </div>
         </div>
 
+        <h3 className="form-divider">{t.common.pricing}</h3>
         <div className="space-y-2">
           <Label htmlFor="product-purchase-price">
             {t.products.purchasePriceLabel}
@@ -342,7 +357,7 @@ export function ProductFormSheet({
             {...register("purchasePrice")}
           />
           {errors.purchasePrice && (
-            <p className="text-sm text-destructive">
+            <p role="alert" className="text-sm text-destructive">
               {errors.purchasePrice.message}
             </p>
           )}
@@ -358,7 +373,7 @@ export function ProductFormSheet({
             {...register("weight")}
           />
           {errors.weight && (
-            <p className="text-sm text-destructive">{errors.weight.message}</p>
+            <p role="alert" className="text-sm text-destructive">{errors.weight.message}</p>
           )}
         </div>
 
@@ -373,7 +388,7 @@ export function ProductFormSheet({
               {...register("price1")}
             />
             {errors.price1 && (
-              <p className="text-sm text-destructive">
+              <p role="alert" className="text-sm text-destructive">
                 {errors.price1.message}
               </p>
             )}
@@ -388,7 +403,7 @@ export function ProductFormSheet({
               {...register("price2")}
             />
             {errors.price2 && (
-              <p className="text-sm text-destructive">
+              <p role="alert" className="text-sm text-destructive">
                 {errors.price2.message}
               </p>
             )}
@@ -403,7 +418,7 @@ export function ProductFormSheet({
               {...register("price3")}
             />
             {errors.price3 && (
-              <p className="text-sm text-destructive">
+              <p role="alert" className="text-sm text-destructive">
                 {errors.price3.message}
               </p>
             )}
@@ -443,6 +458,31 @@ export function ProductFormSheet({
             )}
           />
         </div>
+
+        {showOnline !== undefined && (
+          <Controller
+            control={control}
+            name="showOnline"
+            render={({ field }) => (
+              <div className="flex items-center gap-3 rounded-xl border bg-muted/30 p-3 has-[[aria-checked=true]]:border-primary/40">
+                <Store className="size-5 shrink-0 text-primary" aria-hidden />
+                <div className="flex-1 space-y-1">
+                  <Label htmlFor="product-online">{t.products.showOnline}</Label>
+                  <p id="product-online-hint" className="text-xs leading-5 text-muted-foreground">
+                    {t.products.showOnlineHint}
+                  </p>
+                </div>
+                <Switch
+                  id="product-online"
+                  aria-describedby="product-online-hint"
+                  checked={field.value ?? false}
+                  onCheckedChange={field.onChange}
+                  disabled={isPending}
+                />
+              </div>
+            )}
+          />
+        )}
 
         <Button
           type="submit"

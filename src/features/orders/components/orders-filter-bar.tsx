@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { useTransition } from "react";
+import { useTransition } from "@/hooks/use-activity";
 import { Loader2 } from "lucide-react";
 import {
   Select,
@@ -17,7 +17,7 @@ import { useT } from "@/i18n/locale-provider";
 const ALL_STATUSES = "all";
 const ALL_INVOICE_FILTER = "all";
 
-export function OrdersFilterBar() {
+export function OrdersFilterBar({storeEnabled=false}:{storeEnabled?:boolean}) {
   const t = useT();
   const router = useRouter();
   const pathname = usePathname();
@@ -43,7 +43,10 @@ export function OrdersFilterBar() {
   };
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end lg:flex-nowrap lg:items-center justify-center items-center">
+    <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end lg:flex-wrap lg:items-center justify-center items-center">
+      <select className="h-10 rounded border bg-card px-2 text-sm" disabled={isPending} value={searchParams.get("source")??""} aria-label={t.admin.orders} onChange={e=>updateParam("source",e.target.value)}>
+        <option value="">{t.admin.orders}</option><option value="STAFF">{t.admin.dashboard}</option><option value="QR">QR</option>{storeEnabled&&<option value="ECOMMERCE">{t.settings.business.features.ECOMMERCE.label}</option>}
+      </select>
       <div className="flex min-w-0 flex-col gap-1.5 sm:w-44 sm:shrink-0">
         <Label className="text-xs text-muted-foreground">{t.common.status}</Label>
         <Select

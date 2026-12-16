@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useTransition } from "@/hooks/use-activity";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -158,7 +158,7 @@ export function AppearanceForm({ settings }: { settings: SystemSettingsData }) {
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="sticky bottom-0 z-10 flex flex-wrap gap-2 border-t bg-card py-3">
           <Button type="submit" className="cursor-pointer" disabled={isPending}>
             {isPending && <Loader2 className="size-4 animate-spin" />}
             {isPending ? t.common.saving : t.common.save}

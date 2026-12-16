@@ -1,4 +1,5 @@
 "use client";
+import { useActivity } from "@/hooks/use-activity";
 
 import { useState } from "react";
 import { FileText, Image as ImageIcon, File as FileIcon, Paperclip, X, Loader2, Download } from "lucide-react";
@@ -60,6 +61,7 @@ export function FileAttachmentUploader({
   disabled?: boolean;
 }) {
   const [isUploading, setIsUploading] = useState(false);
+  useActivity(isUploading);
   const t = useT();
 
   async function handleFiles(fileList: FileList | null) {

@@ -1,4 +1,5 @@
 "use client";
+import { ActionProgress } from "@/components/shared/action-progress";
 
 import { ChevronDown, LayoutDashboard, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -57,6 +58,7 @@ export function AccountMenu({
           </DropdownMenuItem>
         )}
         <form action={logout}>
+                  <ActionProgress />
           <DropdownMenuItem
             variant="destructive"
             nativeButton

@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
+import { useTransition } from "@/hooks/use-activity";
 import { Loader2, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n/locale-provider";
@@ -35,13 +36,15 @@ export function DataTableSearch({ placeholder }: { placeholder?: string }) {
   }, [value]);
 
   return (
-    <div className="relative w-full max-w-sm">
+    <div className="relative w-full min-w-0 max-w-md">
       {isPending ? (
         <Loader2 className="pointer-events-none absolute inset-e-2.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
       ) : (
         <Search className="pointer-events-none absolute inset-e-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
       )}
       <Input
+        type="search"
+        aria-label={placeholder ?? t.common.search}
         value={value}
         onChange={(event) => setValue(event.target.value)}
         placeholder={placeholder ?? t.common.search}

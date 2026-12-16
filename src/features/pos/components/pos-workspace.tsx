@@ -1,6 +1,10 @@
 "use client";
+import { ActionProgress } from "@/components/shared/action-progress";
+import { MobileCounter } from "./mobile-counter";
+import { useIsMobile } from "@/hooks/use-mobile";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useTransition } from "@/hooks/use-activity";
 import {
   Search,
   LogOut,
@@ -47,7 +51,10 @@ import { useLocale } from "@/i18n/locale-provider";
 import { formatMessage } from "@/i18n/format";
 import { formatCurrency } from "@/lib/currency";
 import type { Locale } from "@/i18n/config";
-import { createPosSale, findPosProductByBarcodeAction } from "@/features/pos/actions";
+import {
+  createPosSale,
+  findPosProductByBarcodeAction,
+} from "@/features/pos/actions";
 import type { PosCustomer, PosProduct } from "@/features/pos/queries";
 import { CustomerStep } from "./customer-step";
 import { CategoryRail, type PosCategory } from "./category-rail";
@@ -64,7 +71,11 @@ import {
 } from "./pos-session";
 import type { CartLine, HeldSale, PosPaymentMethod, SaleResult } from "./types";
 
-type ProductFeed = { items: PosProduct[]; total: number; nextOffset: number | null };
+type ProductFeed = {
+  items: PosProduct[];
+  total: number;
+  nextOffset: number | null;
+};
 type CategoryFeed = {
   total: number;
   items: PosCategory[];
@@ -80,14 +91,22 @@ const PANEL_LAYOUT_KEY =
 
 function readPanelLayout(): Layout | undefined {
   try {
-    const saved = JSON.parse(window.localStorage.getItem(PANEL_LAYOUT_KEY) ?? "null");
+    const saved = JSON.parse(
+      window.localStorage.getItem(PANEL_LAYOUT_KEY) ?? "null",
+    );
     if (!saved || typeof saved !== "object") return;
     const sizes = [saved.categories, saved.products, saved.cart];
     if (
-      sizes.every((size) => typeof size === "number" && Number.isFinite(size) && size > 0) &&
+      sizes.every(
+        (size) => typeof size === "number" && Number.isFinite(size) && size > 0,
+      ) &&
       Math.abs(sizes.reduce((sum, size) => sum + size, 0) - 100) < 0.1
     ) {
-      return { categories: saved.categories, products: saved.products, cart: saved.cart };
+      return {
+        categories: saved.categories,
+        products: saved.products,
+        cart: saved.cart,
+      };
     }
   } catch {
     // Missing, corrupt, or blocked storage leaves the default widths usable.
@@ -120,6 +139,8 @@ export function PosWorkspace({
   // Server and the first client render always start from the same defaults
   // (no reading of sessionStorage during render) — the saved in-progress
   // sale is applied after mount, below, so there's no hydration mismatch.
+  const mobile = useIsMobile();
+  const [activePanel, setActivePanel] = useState(1);
   const [step, setStep] = useState<"customer" | "sell">("customer");
   const [customer, setCustomer] = useState<PosCustomer | null>(null);
   const [lines, setLines] = useState<CartLine[]>([]);
@@ -155,7 +176,10 @@ export function PosWorkspace({
   // every browser from the corrected percentage-based defaults.
   const [panelLayout, setPanelLayout] = useState<Layout>();
 
-  function onPanelLayoutChanged(layout: Layout, meta: { isUserInteraction: boolean }) {
+  function onPanelLayoutChanged(
+    layout: Layout,
+    meta: { isUserInteraction: boolean },
+  ) {
     if (!meta.isUserInteraction) return;
     setPanelLayout(layout);
     try {
@@ -335,6 +359,7 @@ export function PosWorkspace({
     setSale(null);
     setResumedHeldId(null);
     setSaleToken(crypto.randomUUID());
+    setActivePanel(1);
     setStep("sell");
   }
 
@@ -441,11 +466,59 @@ export function PosWorkspace({
     setMethod("CASH");
     setPaidAmount("");
     setPaidTouched(false);
+    setActivePanel(1);
     setStep("sell");
   }
 
+  const CategoryRailView = (
+    <CategoryRail
+      initial={initialCategories}
+      activeId={activeCategory}
+      onSelect={(id, name) => {
+        setActivePanel(1);
+        setActiveCategory(id);
+        setActiveCategoryName(id === "ALL" ? "" : name);
+      }}
+      onBarcodeScan={handleBarcode}
+    />
+  );
+  const ProductGridView = customer && (
+    <ProductGrid
+      initial={initialProducts}
+      categoryId={activeCategory}
+      query={query}
+      categoryName={categoryName}
+      customerId={customer.id}
+      cartQuantities={cartQuantities}
+      onAddProduct={(p) => setDialogProduct(p)}
+      onIncrement={quickAdd}
+      onDecrement={(p) => changeQty(p.id, -1)}
+    />
+  );
+  const CartPanelView = customer && (
+    <CartPanel
+      customer={customer}
+      customerBalance={customer.balance}
+      lines={lines}
+      method={method}
+      paidAmount={paidValue}
+      isPending={isPending}
+      onChangeCustomer={() => setStep("customer")}
+      onClearCustomer={resetSale}
+      onSetQuantity={setQuantity}
+      onRemove={removeLine}
+      onClearCart={() => setLines([])}
+      onHold={handleHold}
+      onSetMethod={setMethod}
+      onSetPaidAmount={(v) => {
+        setPaidTouched(true);
+        setPaidAmount(v);
+      }}
+      onPay={() => handlePay()}
+    />
+  );
   return (
-    <div className="flex h-dvh min-h-0 flex-col overflow-hidden">
+    <div className="cash-desk flex h-dvh min-h-0 flex-col overflow-hidden">
       <FullscreenAutoEnter />
       <header className="flex h-14 shrink-0 items-center gap-3 border-b bg-card px-4">
         <div className="flex shrink-0 items-center gap-2">
@@ -460,7 +533,10 @@ export function PosWorkspace({
           <Input
             ref={searchRef}
             value={rawQuery}
-            onChange={(e) => setRawQuery(e.target.value)}
+            onChange={(e) => {
+              setActivePanel(1);
+              setRawQuery(e.target.value);
+            }}
             onKeyDown={onSearchKeyDown}
             disabled={step !== "sell"}
             placeholder={t.pos.productSearchPlaceholder}
@@ -482,7 +558,12 @@ export function PosWorkspace({
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
-                <Button type="button" variant="ghost" size="sm" className="gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="gap-2"
+                >
                   <span className="flex size-6 items-center justify-center rounded-full bg-muted text-xs font-semibold">
                     {adminName ? adminName.charAt(0) : "?"}
                   </span>
@@ -510,6 +591,7 @@ export function PosWorkspace({
                 </DropdownMenuItem>
               )}
               <form action={logout}>
+                  <ActionProgress />
                 <DropdownMenuItem
                   variant="destructive"
                   nativeButton
@@ -533,8 +615,16 @@ export function PosWorkspace({
           initialCustomers={initialCustomers}
           onSelect={(c) => {
             setCustomer(c);
+            setActivePanel(1);
             setStep("sell");
           }}
+        />
+      ) : mobile ? (
+        <MobileCounter
+          panels={[CategoryRailView, ProductGridView, CartPanelView]}
+          count={lines.length}
+          active={activePanel}
+          select={setActivePanel}
         />
       ) : (
         <ResizablePanelGroup
@@ -543,53 +633,30 @@ export function PosWorkspace({
           defaultLayout={panelLayout}
           onLayoutChanged={onPanelLayoutChanged}
         >
-          <ResizablePanel id="categories" defaultSize={`${panelLayout?.categories ?? 18}%`} minSize="10%" maxSize="30%">
-            <CategoryRail
-              initial={initialCategories}
-              activeId={activeCategory}
-              onSelect={(id, name) => {
-                setActiveCategory(id);
-                setActiveCategoryName(id === "ALL" ? "" : name);
-              }}
-              onBarcodeScan={handleBarcode}
-            />
+          <ResizablePanel
+            id="categories"
+            defaultSize={`${panelLayout?.categories ?? 18}%`}
+            minSize="10%"
+            maxSize="30%"
+          >
+            {CategoryRailView}
           </ResizablePanel>
           <ResizableHandle withHandle />
-          <ResizablePanel id="products" defaultSize={`${panelLayout?.products ?? 52}%`} minSize="30%">
-            <ProductGrid
-              initial={initialProducts}
-              categoryId={activeCategory}
-              query={query}
-              categoryName={categoryName}
-              customerId={customer.id}
-              cartQuantities={cartQuantities}
-              onAddProduct={(p) => setDialogProduct(p)}
-              onIncrement={quickAdd}
-              onDecrement={(p) => changeQty(p.id, -1)}
-            />
+          <ResizablePanel
+            id="products"
+            defaultSize={`${panelLayout?.products ?? 52}%`}
+            minSize="30%"
+          >
+            {ProductGridView}
           </ResizablePanel>
           <ResizableHandle withHandle />
-          <ResizablePanel id="cart" defaultSize={`${panelLayout?.cart ?? 30}%`} minSize="18%" maxSize="45%">
-            <CartPanel
-              customer={customer}
-              customerBalance={customer.balance}
-              lines={lines}
-              method={method}
-              paidAmount={paidValue}
-              isPending={isPending}
-              onChangeCustomer={() => setStep("customer")}
-              onClearCustomer={resetSale}
-              onSetQuantity={setQuantity}
-              onRemove={removeLine}
-              onClearCart={() => setLines([])}
-              onHold={handleHold}
-              onSetMethod={setMethod}
-              onSetPaidAmount={(v) => {
-                setPaidTouched(true);
-                setPaidAmount(v);
-              }}
-              onPay={() => handlePay()}
-            />
+          <ResizablePanel
+            id="cart"
+            defaultSize={`${panelLayout?.cart ?? 30}%`}
+            minSize="18%"
+            maxSize="45%"
+          >
+            {CartPanelView}
           </ResizablePanel>
         </ResizablePanelGroup>
       )}
@@ -636,7 +703,10 @@ export function PosWorkspace({
             <AlertDialogAction
               onClick={() => {
                 setNegativeBalance(null);
-                handlePay({ allowNegativeBalance: true, excessToBalance: false });
+                handlePay({
+                  allowNegativeBalance: true,
+                  excessToBalance: false,
+                });
               }}
             >
               {t.invoices.insufficientBalanceGoNegative}

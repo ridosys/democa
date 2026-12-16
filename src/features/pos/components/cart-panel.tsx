@@ -74,7 +74,7 @@ export function CartPanel({
       {/* Customer */}
       <div className="flex items-start gap-2 border-b p-3">
         <CustomerAvatar name={customer.name} imageUrl={customer.imageUrl} seed={customer.id} />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-16 flex-1">
           <p className="truncate text-sm font-medium">{customer.name}</p>
           <p dir="ltr" className="truncate text-start text-xs text-muted-foreground">
             {customer.phone}
@@ -124,7 +124,7 @@ export function CartPanel({
             {lines.map((line) => (
               <li
                 key={line.product.id}
-                className="flex items-center gap-2 rounded-lg border p-2"
+                className="flex flex-wrap items-center gap-2 rounded-lg border p-2"
               >
                 <div className="relative size-10 shrink-0 overflow-hidden rounded bg-muted">
                   {line.product.image ? (
@@ -141,7 +141,7 @@ export function CartPanel({
                     </span>
                   )}
                 </div>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-16 flex-1">
                   <p className="truncate text-xs font-medium" title={line.product.name}>
                     {line.product.name}
                   </p>
@@ -157,18 +157,19 @@ export function CartPanel({
                     onClick={() =>
                       onSetQuantity(line.product.id, line.quantity - 1)
                     }
-                    aria-label="-"
+                    aria-label={t.common.decrease + " " + line.product.name}
                   >
                     <Minus />
                   </Button>
                   <Input
                     inputMode="decimal"
+                    aria-label={t.products.quantityLabel + " " + line.product.name}
                     value={line.quantity}
                     onChange={(e) => {
                       const next = Number(e.target.value);
                       if (!Number.isNaN(next)) onSetQuantity(line.product.id, next);
                     }}
-                    className="h-7 w-12 px-1 text-center text-xs"
+                    className="h-10 w-12 px-1 text-center text-xs"
                   />
                   <Button
                     type="button"
@@ -177,7 +178,7 @@ export function CartPanel({
                     onClick={() =>
                       onSetQuantity(line.product.id, line.quantity + 1)
                     }
-                    aria-label="+"
+                    aria-label={t.common.increase + " " + line.product.name}
                   >
                     <Plus />
                   </Button>
@@ -205,8 +206,8 @@ export function CartPanel({
       </div>
 
       {/* Totals + payment */}
-      <div className="space-y-3 border-t p-3">
-        <div className="flex justify-between text-base font-bold">
+      <div className="max-h-[65%] space-y-3 overflow-y-auto border-t bg-muted/30 p-3">
+        <div className="flex flex-wrap justify-between gap-1 text-xl font-semibold">
           <span>{t.pos.total}</span>
           <span className="tabular-nums">{formatCurrency(total, locale)}</span>
         </div>
@@ -220,7 +221,7 @@ export function CartPanel({
               value={method}
               onValueChange={(value) => onSetMethod(value as PosPaymentMethod)}
             >
-              <SelectTrigger className="h-9 w-full">
+              <SelectTrigger aria-label={t.pos.paymentMethodLabel} className="h-9 w-full">
                 <SelectValue>
                   {(value: string) =>
                     methodLabels[value as PosPaymentMethod] ?? value
@@ -242,6 +243,7 @@ export function CartPanel({
             </label>
             <Input
               inputMode="decimal"
+              aria-label={t.pos.paidAmountLabel}
               value={paidAmount}
               onChange={(e) => onSetPaidAmount(e.target.value)}
               className="h-9"
@@ -278,7 +280,7 @@ export function CartPanel({
           type="button"
           onClick={onPay}
           disabled={isPending || lines.length === 0}
-          className="h-12 w-full bg-emerald-600 text-base font-bold text-white hover:bg-emerald-600/90"
+          className="h-12 w-full text-base font-semibold"
         >
           {isPending ? (
             <>

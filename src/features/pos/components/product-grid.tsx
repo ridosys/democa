@@ -162,7 +162,7 @@ export function ProductGrid({
   return (
     <section className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border bg-card">
       <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
-        <h2 className="mr-auto truncate text-sm font-semibold">{categoryName}</h2>
+        <h2 className="me-auto truncate text-sm font-semibold">{categoryName}</h2>
         <span className="text-xs text-muted-foreground">
           {formatMessage(t.pos.productsCountTemplate, { count: total })}
         </span>
@@ -203,7 +203,7 @@ export function ProductGrid({
             <p className="text-sm">{t.pos.noProductsFound}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+          <div className="shelf">
             {items.map((product) => (
               <ProductCard
                 key={product.id}
@@ -223,7 +223,7 @@ export function ProductGrid({
         <div ref={sentinelRef} className="h-px w-full" />
 
         {loading && (
-          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+          <div className="mt-3 shelf">
             {Array.from({ length: 4 }).map((_, i) => (
               <Skeleton key={i} className="h-44" />
             ))}
@@ -265,6 +265,7 @@ function ProductCard({
   addLabel: string;
   stockLabel: string | null;
 }) {
+  const { t } = useLocale();
   const [imgLoaded, setImgLoaded] = useState(false);
 
   return (
@@ -282,9 +283,10 @@ function ProductCard({
           onAdd();
         }
       }}
-      className="flex cursor-pointer flex-col overflow-hidden rounded-lg border bg-background transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      data-in-cart={quantity > 0}
+      className="flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
-      <div className="relative aspect-square w-full bg-muted">
+      <div className="relative aspect-[4/3] w-full bg-muted">
         {product.image ? (
           <>
             {!imgLoaded && <Skeleton className="absolute inset-0" />}
@@ -306,14 +308,14 @@ function ProductCard({
           </span>
         )}
       </div>
-      <div className="flex flex-1 flex-col gap-1 p-2">
-        <p className="line-clamp-2 text-xs font-medium" title={product.name}>
+      <div className="flex flex-1 flex-col gap-1 p-2.5">
+        <p className="line-clamp-2 text-sm font-medium" title={product.name}>
           {product.name}
         </p>
         <p className="text-sm font-semibold">
           {formatCurrency(product.price, locale)}
         </p>
-        <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
           {stockLabel !== null ? (
             <span
               className={cn(
@@ -336,7 +338,7 @@ function ProductCard({
                   e.stopPropagation();
                   onDecrement();
                 }}
-                aria-label="-"
+                aria-label={t.common.decrease + " " + product.name}
               >
                 <Minus />
               </Button>
@@ -351,7 +353,7 @@ function ProductCard({
                   e.stopPropagation();
                   onIncrement();
                 }}
-                aria-label="+"
+                aria-label={t.common.increase + " " + product.name}
               >
                 <Plus />
               </Button>

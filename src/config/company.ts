@@ -38,14 +38,14 @@ export const companyConfig = {
 
   colors: {
     light: {
-      primary: "oklch(0.47 0.19 264)",
+      primary: "#2563eb",
       secondary: "oklch(0.96 0.012 264)",
-      sidebar: "oklch(0.16 0.03 264)",
+      sidebar: "#0b1220",
       sidebarForeground: "oklch(0.93 0.01 264)",
-      header: "oklch(0.995 0.003 260)",
-      background: "oklch(0.995 0.003 260)",
-      text: "oklch(0.18 0.02 264)",
-      button: "oklch(0.47 0.19 264)",
+      header: "#ffffff",
+      background: "#f7f8fa",
+      text: "#101828",
+      button: "#2563eb",
       accent: "oklch(0.94 0.035 264)",
     },
     dark: {

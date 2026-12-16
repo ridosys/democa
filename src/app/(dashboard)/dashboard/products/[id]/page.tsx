@@ -1,3 +1,4 @@
+import { ProfileNavigation } from "@/components/shared/profile-navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
@@ -115,6 +116,7 @@ export default async function ProductProfilePage({
         }
       />
 
+      <ProfileNavigation sections={{movementsTitle: t.inventory.movementsTitle, ordersContainingTitle: t.products.ordersContainingTitle, customersTitle: t.products.customersTitle}} />
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard
           title={t.products.currentStockLabel}
@@ -138,12 +140,12 @@ export default async function ProductProfilePage({
         />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>{t.products.productInfoTitle}</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2 text-sm">
+          <CardContent className="profile-details space-y-2 text-sm">
             <p>
               <span className="text-muted-foreground">SKU: </span>
               <span dir="ltr">{product.sku}</span>
@@ -195,7 +197,7 @@ export default async function ProductProfilePage({
           <CardHeader>
             <CardTitle>{t.products.priceTiersTitle}</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2 text-sm">
+          <CardContent className="profile-details space-y-2 text-sm">
             <p>
               <span className="text-muted-foreground">{t.reports.columnPrice1}: </span>
               {formatCurrency(Number(product.price1), locale, false, 4)}
@@ -258,7 +260,7 @@ export default async function ProductProfilePage({
         </Card>
       )}
 
-      <Card>
+      <Card id="movementsTitle" className="scroll-mt-20 target:ring-primary/50">
         <CardHeader>
           <CardTitle>{t.inventory.movementsTitle}</CardTitle>
         </CardHeader>
@@ -312,7 +314,7 @@ export default async function ProductProfilePage({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="ordersContainingTitle" className="scroll-mt-20 target:ring-primary/50">
         <CardHeader>
           <CardTitle>{t.products.ordersContainingTitle}</CardTitle>
         </CardHeader>
@@ -361,7 +363,7 @@ export default async function ProductProfilePage({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="customersTitle" className="scroll-mt-20 target:ring-primary/50">
         <CardHeader>
           <CardTitle>{t.products.customersTitle}</CardTitle>
         </CardHeader>

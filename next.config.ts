@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  turbopack: { root: process.cwd() },
   serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist"],
   outputFileTracingIncludes: {
     "/*": [
@@ -19,6 +20,9 @@ const nextConfig: NextConfig = {
     ],
   },
   experimental: {
+    // Firefox can report zero transfer size during streaming, triggering
+    // repeated reloads in Next's development WebSocket debug channel.
+    reactDebugChannel: false,
     serverActions: {
       bodySizeLimit: "5mb",
     },

@@ -14,7 +14,8 @@ import { OrderCustomerCard } from "@/features/orders/components/order-customer-c
 import { InvoiceLockedNotice } from "@/features/orders/components/invoice-locked-notice";
 import { OrderDeleteActions } from "@/features/orders/components/order-delete-actions";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
-import { requirePageAccess } from "@/lib/permissions";
+import {hasFeature} from "@/lib/features";
+import { hasPermission, requirePageAccess } from "@/lib/permissions";
 import { getDictionary } from "@/i18n/server";
 import { formatMessage } from "@/i18n/format";
 import type { Dictionary } from "@/i18n/dictionaries";
@@ -56,6 +57,20 @@ export default async function OrderDetailPage({
     getProductPickerOptions(),
   ]);
   if (!order) notFound();
+  if (order.source === "ECOMMERCE") {
+    const manage = await hasFeature("ECOMMERCE") && await hasPermission("ECOMMERCE_VIEW");
+    return <div className="space-y-5">
+      <PageHeader title={order.orderNumber} icon={ShoppingCart} action={<BackButton fallbackHref="/dashboard/orders"/>}/>
+      <Card className="p-5">
+        <strong>{t.settings.business.features.ECOMMERCE.label} · {t.statusLabels.order[order.status]}</strong>
+        <p>{order.customerName} · {order.customerPhone}</p>
+        {order.items.map(item=><p key={item.id}>{item.onlineName||item.product.name} × {String(item.quantity)} · {item.price.toFixed(2)} MAD</p>)}
+        <strong>{order.total.toFixed(2)} MAD</strong>
+        <p>{order.notes}</p>
+        {manage&&<Button nativeButton={false} render={<a href={"/dashboard/ecommerce/orders?q="+encodeURIComponent(order.orderNumber)}/>}>{t.orders.actionsCardTitle}</Button>}
+      </Card>
+    </div>
+  }
 
   const products = productRows.map((product) => ({
     id: product.id,

@@ -36,6 +36,10 @@ export async function getFeatureDefaultsFor(
   const rows = await prisma.featureDefault.findMany({
     where: { businessTypeId },
   });
+  return presetFromRows(rows);
+}
+
+function presetFromRows(rows: { key: string; enabled: boolean }[]) {
   const partial: Partial<Record<FeatureKey, boolean>> = {};
   for (const row of rows) {
     if ((FEATURE_KEYS as readonly string[]).includes(row.key)) {
@@ -57,16 +61,24 @@ export async function getBusinessSettingsView(): Promise<{
   features: FeatureRow[];
   presetsByBusinessType: Record<string, Record<FeatureKey, boolean>>;
 }> {
-  const businessTypes = await getAllBusinessTypes();
-  const [activeBusinessType, overrideRows, presetEntries] = await Promise.all([
-    getActiveBusinessType(),
+  const [types, settings, overrideRows] = await Promise.all([
+    prisma.businessTypeDef.findMany({
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true, key: true, name: true, isSystem: true,
+        featureDefaults: { select: { key: true, enabled: true } },
+      },
+    }),
+    getSystemSettingsRow(),
     prisma.featureOverride.findMany({ select: { key: true, enabled: true } }),
-    Promise.all(
-      businessTypes.map(
-        async (bt) => [bt.id, await getFeatureDefaultsFor(bt.id)] as const,
-      ),
-    ),
   ]);
+  const businessTypes = types.map(({ id, key, name, isSystem }) => ({ id, key, name, isSystem }));
+  const activeBusinessType =
+    businessTypes.find((type) => type.id === settings?.businessTypeId) ??
+    businessTypes.find((type) => type.key === "RETAIL");
+  const presetEntries = types.map(({ id, featureDefaults }) =>
+    [id, presetFromRows(featureDefaults)] as const,
+  );
 
   const overriddenKeys = new Set(overrideRows.map((row) => row.key));
   const overrides: Partial<Record<FeatureKey, boolean>> = {};

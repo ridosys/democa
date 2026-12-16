@@ -1,5 +1,6 @@
 "use client";
 
+import { useDirection } from "@/components/ui/direction";
 import {
   Sheet,
   SheetContent,
@@ -21,9 +22,10 @@ export function FormSheet({
   description?: string;
   children: React.ReactNode;
 }) {
+  const direction = useDirection();
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="overflow-y-auto sm:max-w-md">
+      <SheetContent side={direction === "rtl" ? "left" : "right"} className="form-sheet overflow-y-auto sm:max-w-md">
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
           {description && <SheetDescription>{description}</SheetDescription>}

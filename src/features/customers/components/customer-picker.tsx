@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useTransition } from "@/hooks/use-activity";
 import { UserPlus, Loader2 } from "lucide-react";
 import {
   Combobox,

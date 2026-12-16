@@ -1,5 +1,9 @@
+import { Suspense } from "react";
+import { ActivityIndicator } from "@/components/shared/activity-indicator";
+import { cookies } from "next/headers";
+import { ConfirmationProvider } from "@/components/shared/confirmation";
 import type { Metadata } from "next";
-import { Cairo, Geist_Mono } from "next/font/google";
+import { Cairo, Geist, Geist_Mono } from "next/font/google";
 import { DirectionProvider } from "@/components/ui/direction";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
@@ -13,9 +17,11 @@ import { getSystemSettings } from "@/features/settings/queries";
 import "./globals.css";
 
 const cairo = Cairo({
-  variable: "--font-sans",
+  variable: "--font-arabic",
   subsets: ["arabic", "latin"],
 });
+
+const geist = Geist({ variable: "--font-latin", subsets: ["latin"] });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -39,22 +45,29 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const [locale, dictionary] = await Promise.all([getLocale(), getDictionary()]);
+  const dark = (await cookies()).get("workspace_theme")?.value === "dark";
   const direction = localeDirection[locale];
 
   return (
     <html
       lang={locale}
       dir={direction}
-      className={`${cairo.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
+      className={`${dark ? "dark" : ""} ${geist.variable} ${cairo.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head>
         <style>{await getThemeCss()}</style>
       </head>
       <body className="min-h-full flex flex-col">
         <LocaleProvider locale={locale} dictionary={dictionary}>
+          <Suspense fallback={null}>
+            <ActivityIndicator />
+          </Suspense>
           <OfflineNotification />
           <DirectionProvider direction={direction}>
-            <TooltipProvider>{children}</TooltipProvider>
+            <ConfirmationProvider>
+              <TooltipProvider>{children}</TooltipProvider>
+            </ConfirmationProvider>
           </DirectionProvider>
         </LocaleProvider>
         <Toaster position="top-center" />

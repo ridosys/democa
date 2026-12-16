@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useTransition } from "@/hooks/use-activity";
 import { useForm, useFieldArray, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -324,7 +325,7 @@ export function OrderForm({
                       <SortableItem
                         key={field.id}
                         id={field.id}
-                        className="grid grid-cols-1 items-start gap-2 rounded-lg border p-3 sm:grid-cols-[auto_1fr_auto_auto_auto]"
+                        className="grid grid-cols-1 items-start gap-3 rounded-xl border bg-muted/20 p-3 focus-within:border-primary/50 xl:grid-cols-[auto_1fr_auto_auto_auto]"
                       >
                         {(dragHandle) => (
                           <>

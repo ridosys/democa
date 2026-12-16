@@ -44,6 +44,7 @@ export const productSchema = z.object({
     .optional()
     .default(0),
   status: z.enum(["ACTIVE", "INACTIVE"]),
+  showOnline: z.boolean().optional(),
   images: z.array(productImageSchema).default([]),
 });
 

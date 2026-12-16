@@ -1,4 +1,5 @@
 "use client";
+import { useActivity } from "@/hooks/use-activity";
 
 import { useState } from "react";
 import {
@@ -242,6 +243,7 @@ export function ReportExportButtons({
   const [columns, setColumns] = useState<string[]>([]);
   const [selectedColumns, setSelectedColumns] = useState<number[]>([]);
   const [isLoadingColumns, setIsLoadingColumns] = useState(false);
+  useActivity(isLoadingColumns);
 
   const availablePresets = PRESET_LIMITS.filter((preset) => preset < total);
   const formatLabel =

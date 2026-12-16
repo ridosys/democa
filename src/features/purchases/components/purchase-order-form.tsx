@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useTransition } from "@/hooks/use-activity";
 import { useForm, useFieldArray, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -274,7 +274,7 @@ export function PurchaseOrderForm({
   }
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+    <div className="financial-workspace grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_clamp(18rem,27%,26rem)]">
     <div className="min-w-0 space-y-6">
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
     <fieldset disabled={isPending} className="contents space-y-6">
@@ -375,7 +375,7 @@ export function PurchaseOrderForm({
                 <SortableItem
                   key={field.id}
                   id={field.id}
-                  className="grid grid-cols-1 items-start gap-2 rounded-lg border p-3 sm:grid-cols-[auto_1fr_auto_auto_auto]"
+                  className="grid grid-cols-1 items-start gap-3 rounded-xl border bg-muted/20 p-3 focus-within:border-primary/50 xl:grid-cols-[auto_1fr_auto_auto_auto]"
                 >
                   {(dragHandle) => (
                     <>
@@ -491,7 +491,7 @@ export function PurchaseOrderForm({
       </fieldset>
     </form>
     </div>
-    <aside className="hidden space-y-6 lg:sticky lg:top-20 lg:block">
+    <aside className="hidden financial-summary space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:p-px lg:block">
       <QuickProductAddPanel products={products} onAddProducts={handleQuickAdd} />
     </aside>
     </div>

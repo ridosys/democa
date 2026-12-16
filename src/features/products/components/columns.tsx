@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Pencil, Package, Eye } from "lucide-react";
+import { Pencil, Package, Eye, TriangleAlert } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -81,7 +81,8 @@ export function getProductColumns(
       cell: ({ row }) => {
         const isLow = row.original.quantity <= row.original.minStockLevel;
         return (
-          <span className={isLow ? "font-medium text-destructive" : ""}>
+          <span className={isLow ? "inline-flex items-center gap-1 rounded-md bg-warning/10 px-2 py-1 font-semibold text-warning" : "tabular-nums"}>
+            {isLow && <TriangleAlert className="size-3.5" aria-label={t.products.lowStockOnlyOption} />}
             {row.original.quantity.toLocaleString(locale)}
           </span>
         );

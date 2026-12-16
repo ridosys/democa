@@ -14,7 +14,7 @@ export function CaisseTableGrid({ tables }: { tables: TableRow[] }) {
   const { t } = useLocale();
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-3">
       {tables
         .filter((table) => table.isActive)
         .map((table) => {

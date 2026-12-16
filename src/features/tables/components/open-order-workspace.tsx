@@ -1,6 +1,8 @@
 "use client";
+import { MobileCounter } from "@/features/pos/components/mobile-counter";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useTransition } from "@/hooks/use-activity";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -314,11 +316,13 @@ export function OpenOrderWorkspace({
     });
   }
 
+  const [activePanel, setActivePanel] = useState(1);
   const categoryRailPanel = (
     <CategoryRail
       initial={initialCategories}
       activeId={categoryId}
       onSelect={(id, name) => {
+        setActivePanel(1);
         setCategoryId(id);
         setCategoryName(name);
       }}
@@ -464,7 +468,7 @@ export function OpenOrderWorkspace({
   );
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-muted/30">
+    <div className="cash-desk flex h-dvh flex-col overflow-hidden bg-muted/30">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b bg-card px-4">
         <Button
           variant="ghost"
@@ -528,10 +532,8 @@ export function OpenOrderWorkspace({
           </ResizablePanel>
         </ResizablePanelGroup>
       ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-3">
-          <div className="min-h-0">{productGridPanel}</div>
-          {currentOrderPanel}
-        </div>
+        <MobileCounter panels={[categoryRailPanel, productGridPanel, currentOrderPanel]}
+          active={activePanel} select={setActivePanel} count={items.length} />
       )}
 
       {optionPicker && (

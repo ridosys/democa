@@ -4,6 +4,25 @@ import { withDbRetry } from "@/lib/db-retry";
 import { getOutstandingInvoicesSummary } from "@/features/invoices/queries";
 import { getCustomersOwingSummary } from "@/features/customers/queries";
 
+// The sidebar needs counts only, not the full dashboard's financial summaries.
+export async function getSidebarCounts() {
+  const [counts] = await withDbRetry(() =>
+    prisma.$queryRaw<
+      { pendingOrders: bigint; lowStockCount: bigint; unpaidInvoices: bigint }[]
+    >`
+      SELECT
+        (SELECT COUNT(*) FROM "Order" WHERE status = 'PENDING') AS "pendingOrders",
+        (SELECT COUNT(*) FROM "Product" WHERE quantity <= "minStockLevel") AS "lowStockCount",
+        (SELECT COUNT(*) FROM "Invoice" WHERE "paymentStatus" IN ('UNPAID', 'PARTIALLY_PAID')) AS "unpaidInvoices"
+    `,
+  );
+  return {
+    pendingOrders: Number(counts.pendingOrders),
+    lowStockCount: Number(counts.lowStockCount),
+    unpaidInvoicesCount: Number(counts.unpaidInvoices),
+  };
+}
+
 export async function getDashboardStats() {
   const [
     totalProducts,

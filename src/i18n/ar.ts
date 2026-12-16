@@ -1,5 +1,21 @@
 export const ar = {
   common: {
+    increase: "زيادة الكمية",
+    decrease: "تقليل الكمية",
+    navigation: "التنقل",
+    toggleSidebar: "تبديل القائمة الجانبية",
+    close: "إغلاق",
+    allItems: "الكل",
+    findPage: "البحث عن صفحة",
+    toggleTheme: "تبديل المظهر",
+    alerts: "التنبيهات",
+    compactRows: "صفوف مضغوطة",
+    visibleColumns: "الأعمدة الظاهرة",
+    resetFilters: "مسح الفلاتر",
+    productDetails: "تفاصيل المنتج",
+    pricing: "الأسعار",
+    overview: "نظرة عامة",
+    sortPage: "ترتيب هذه الصفحة",
     save: "حفظ",
     cancel: "إلغاء",
     delete: "حذف",
@@ -70,6 +86,7 @@ export const ar = {
     unknownEmployee: "غير معروف",
     deletePasswordError: "كلمة المرور غير صحيحة",
     unsavedChanges: "تغييرات غير محفوظة",
+    discardChanges: "تجاهل التغييرات",
     unsavedChangesLeaveConfirm:
       "لديك تغييرات غير محفوظة. إذا غادرت هذه الصفحة فقد تفقد تعديلاتك. هل تريد المتابعة؟",
   },
@@ -416,6 +433,8 @@ export const ar = {
     },
   },
   products: {
+    showOnline: "عرض في المتجر الإلكتروني",
+    showOnlineHint: "يظهر المنتج النشط عند نشر المتجر وضمن فترة العرض المحددة.",
     addProduct: "إضافة منتج",
     searchPlaceholder: "ابحث بالاسم أو SKU أو الباركود...",
     stockFilterLabel: "حالة المخزون",
@@ -616,6 +635,7 @@ export const ar = {
     customerNotFoundError: "العميل غير موجود",
     productNotFoundError: "أحد المنتجات غير موجود",
     createError: "حدث خطأ أثناء إنشاء الطلب",
+    onlineOrderNotice: "يمكنك إدارة هذا الطلب من قسم الطلبات في المتجر الإلكتروني.",
     cannotDeleteLinkedError: "لا يمكن حذف هذا الطلب لارتباطه بفاتورة سابقة",
     bulkDeleteErrorTemplate:
       "تعذر حذف {count} من الطلبات لارتباطها بفواتير سابقة",
@@ -1618,6 +1638,7 @@ export const ar = {
       SUPPLIERS: "الموردون",
       EXPENSES: "المصروفات",
       REPORTS: "التقارير",
+      ECOMMERCE: "المتجر الإلكتروني",
       RETURNS: "المرتجعات",
     },
   },
@@ -1707,6 +1728,10 @@ export const ar = {
     },
     business: {
       validationError: "الرجاء التحقق من البيانات المدخلة",
+      intro: "اختر نوع النشاط وحدّد الميزات المتاحة لمتجرك.",
+      saveChanges: "حفظ التغييرات",
+      featureColumn: "الميزة",
+      builtInNames: { RETAIL: "متجر تجزئة", CAFE: "مقهى" },
       typeTitle: "نوع النشاط التجاري",
       typeDescription:
         "نوع النشاط التجاري النشط يحدد مجموعة الميزات الافتراضية المفعّلة لهذا التثبيت. أضف أنواع نشاط خاصة بك أدناه واضبط الإعدادات الافتراضية لكل نوع في شبكة الميزات.",
@@ -1769,6 +1794,7 @@ export const ar = {
           label: "العملاء",
           description: "يتيح الوصول إلى قسم العملاء (/dashboard/customers).",
         },
+        ECOMMERCE: { label: "المتجر الإلكتروني", description: "فعّل إدارة المتجر والبيع عبر الإنترنت. النشر خطوة منفصلة." },
         WAITERS: {
           label: "النُدُل",
           description:

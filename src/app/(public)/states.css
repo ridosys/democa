@@ -1,0 +1,59 @@
+.shop-shell {
+  min-width: 0;
+}
+.shop-shell :is(.shop-loading, .shop-failure) {
+  display: grid;
+  gap: 24px;
+  align-content: start;
+  min-height: 100dvh;
+  background: var(--shop-bg, white);
+  color: var(--shop-text, #1c2226);
+  padding: 24px max(4vw, (100vw - 1280px)/2);
+}
+.shop-loading :is(.shop-loading-bar, .shop-loading-cover, span) {
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  border-radius: var(--shop-radius, 10px);
+}
+.shop-loading-bar {
+  height: 48px;
+}
+.shop-loading-cover {
+  height: clamp(220px, 32vw, 470px);
+}
+.shop-loading-products {
+  display: grid;
+  grid-template-columns: repeat(var(--shop-cols, 4), 1fr);
+  gap: 16px;
+  overflow: hidden;
+}
+.shop-loading-products span {
+  aspect-ratio: 1;
+}
+.shop-shell[data-store="classic"] .shop-loading-cover {
+  width: 68%;
+}
+.shop-shell[data-store="natural"] .shop-loading-cover {
+  border-start-start-radius: 160px;
+}
+.shop-shell[data-store="minimal"] .shop-loading-cover {
+  height: 54vh;
+}
+.shop-shell[data-store="premium"] .shop-loading-cover {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+.shop-shell .shop-failure {
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+}
+.shop-shell .shop-failure button {
+  padding: 12px 28px;
+  background: var(--shop-action, #222);
+  color: var(--shop-ink, white);
+  border-radius: var(--shop-radius, 8px);
+}
+@media (max-width: 640px) {
+  .shop-loading-products {
+    grid-template-columns: 1fr 1fr;
+  }
+}

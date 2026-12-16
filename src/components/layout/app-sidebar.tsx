@@ -1,4 +1,6 @@
 "use client";
+import { useOrderCounts } from "@/features/store/order-notifications";
+import { ActionProgress } from "@/components/shared/action-progress";
 
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
@@ -144,8 +146,10 @@ export function AppSidebar({
   const canRetailCaisse = canPos && features.RETAIL_CAISSE;
   const canCaisseTables = canPos && features.CAFE_CAISSE;
   const [collapsedGroups, setGroupCollapsed] = useCollapsedGroups();
+  const {onlineOrders,totalPending}=useOrderCounts();
   const badgeValues: Record<string, number> = {
-    pendingOrders,
+    onlineOrders,
+    pendingOrders: totalPending ?? pendingOrders,
     lowStock,
     unpaidInvoices,
   };
@@ -158,22 +162,13 @@ export function AppSidebar({
 
   return (
     <Sidebar side={direction === "rtl" ? "right" : "left"} collapsible="icon">
-      {/* Decorative dot-grid texture behind the sidebar content. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 -z-10 opacity-[0.15]"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle, var(--sidebar-foreground) 1px, transparent 1px)",
-          backgroundSize: "18px 18px",
-        }}
-      />
-      <SidebarHeader>
+      <SidebarHeader className="border-b border-sidebar-border">
         <Link
           href="/dashboard"
           onClick={() => setOpenMobile(false)}
-          className="flex items-center justify-between gap-2.5 rounded-lg px-2 py-2 outline-hidden transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          className="flex items-center gap-3 rounded-lg px-2 py-2 outline-hidden transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
+          <BrandMark size="lg" logoUrl={logoUrl} />
           <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
             <span className="truncate text-base font-bold tracking-tight">
               {appName}
@@ -182,13 +177,12 @@ export function AppSidebar({
               {t.sidebar.subtitle}
             </span>
           </div>
-          <BrandMark size="lg" logoUrl={logoUrl} />
         </Link>
       </SidebarHeader>
       <SidebarContent className="gap-1">
         {adminNavGroups.map((group, groupIndex) => {
           const menu = (
-            <SidebarMenu className="gap-1.5">
+            <SidebarMenu className="gap-0.5">
               {group.items.map((item) => {
                 const isActive = isItemActive(item.href);
                 const badgeValue = item.badgeKey
@@ -201,10 +195,11 @@ export function AppSidebar({
                       isActive={isActive}
                       tooltip={item.label}
                       className={cn(
-                        "rounded-lg data-active:bg-primary data-active:font-semibold data-active:text-primary-foreground data-active:shadow-sm data-active:hover:bg-primary data-active:hover:text-primary-foreground",
+                        "rounded-lg data-active:bg-primary data-active:font-semibold data-active:text-primary-foreground data-active:shadow-none data-active:hover:bg-primary data-active:hover:text-primary-foreground",
                       )}
                       render={
                         <Link
+                          aria-current={isActive ? "page" : undefined}
                           href={item.href}
                           onClick={() => setOpenMobile(false)}
                         >
@@ -218,6 +213,7 @@ export function AppSidebar({
                         className={cn(
                           isActive &&
                             "peer-data-active/menu-button:text-primary-foreground",
+                          item.badgeKey === "onlineOrders" ? "bg-red-600 text-white peer-hover/menu-button:text-white peer-data-active/menu-button:text-white" :
                           item.badgeKey === "lowStock" ||
                             item.badgeKey === "unpaidInvoices"
                             ? "bg-destructive/15 text-destructive"
@@ -235,7 +231,7 @@ export function AppSidebar({
 
           // The first group (dashboard overview link) has no label — nothing
           // to collapse, just render it plainly.
-          if (!group.label) {
+          if (!group.label || (group.items.length === 1 && group.items[0].label === group.label)) {
             return (
               <SidebarGroup key={groupIndex}>
                 <SidebarGroupContent>{menu}</SidebarGroupContent>
@@ -340,6 +336,7 @@ export function AppSidebar({
                   </>
                 )}
                 <form action={logout}>
+                  <ActionProgress />
                   <DropdownMenuItem
                     variant="destructive"
                     nativeButton

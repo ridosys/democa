@@ -1,3 +1,4 @@
+import { ProfileNavigation } from "@/components/shared/profile-navigation";
 import { Palette } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/shared/page-header";
@@ -29,7 +30,11 @@ export default async function AppearancePage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t.admin.appearance} icon={Palette} />
-      <Card>
+      <ProfileNavigation sections={{
+        branding: t.settings.brandingTitle, printing: t.settings.printing.title,
+        styles: t.settings.printing.stylesTitle, appearance: t.settings.appearanceTitle,
+      }} />
+      <Card id="branding" className="scroll-mt-20 target:ring-primary/50">
         <CardHeader>
           <CardTitle>{t.settings.brandingTitle}</CardTitle>
         </CardHeader>
@@ -37,7 +42,7 @@ export default async function AppearancePage() {
           <CompanyLogoForm logoUrl={settings.logoUrl} />
         </CardContent>
       </Card>
-      <Card>
+      <Card id="printing" className="scroll-mt-20 target:ring-primary/50">
         <CardHeader>
           <CardTitle>{t.settings.printing.title}</CardTitle>
         </CardHeader>
@@ -50,7 +55,7 @@ export default async function AppearancePage() {
           <PrintMethodForm method={settings.printMethod} />
         </CardContent>
       </Card>
-      <Card>
+      <Card id="styles" className="scroll-mt-20 target:ring-primary/50">
         <CardHeader>
           <CardTitle>{t.settings.printing.stylesTitle}</CardTitle>
         </CardHeader>
@@ -65,7 +70,7 @@ export default async function AppearancePage() {
           />
         </CardContent>
       </Card>
-      <Card>
+      <Card id="appearance" className="scroll-mt-20 target:ring-primary/50">
         <CardHeader>
           <CardTitle>{t.settings.appearanceTitle}</CardTitle>
         </CardHeader>

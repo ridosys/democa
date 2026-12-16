@@ -1,10 +1,18 @@
+import { OrderNotifications } from "@/features/store/order-notifications";
+import { canReceiveOrders } from "@/features/store/order-alerts";
+import { cookies } from "next/headers";
+import { WorkspaceTools } from "@/components/layout/workspace-tools";
 import { redirect } from "next/navigation";
-import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
+import {
+  SidebarProvider,
+  SidebarInset,
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { UnsavedChangesProvider } from "@/components/shared/unsaved-changes";
 import { auth } from "@/lib/auth";
-import { getDashboardStats } from "@/features/dashboard/queries";
+import { getSidebarCounts } from "@/features/dashboard/queries";
 import { getSystemSettings } from "@/features/settings/queries";
 import { getEffectivePermissions } from "@/lib/permissions";
 import { getEffectiveFeatures } from "@/lib/features";
@@ -15,10 +23,11 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [session, stats, settings] = await Promise.all([
+  const [session, stats, settings, features] = await Promise.all([
     auth(),
-    getDashboardStats(),
+    getSidebarCounts(),
     getSystemSettings(),
+    getEffectiveFeatures(),
   ]);
 
   // Defense in depth: proxy.ts already guards /dashboard/**, but this
@@ -28,39 +37,60 @@ export default async function DashboardLayout({
     redirect("/login");
   }
 
-  const [effectivePermissions, features] = await Promise.all([
-    getEffectivePermissions(session.user.id),
-    getEffectiveFeatures(),
-  ]);
+  const effectivePermissions = await getEffectivePermissions(session.user.id);
   const permissions =
     effectivePermissions === "full"
       ? ("full" as const)
       : Array.from(effectivePermissions);
 
   return (
-    <SidebarProvider>
-      <AppSidebar
-        adminName={session?.user?.name ?? ""}
-        appName={settings.appName}
-        logoUrl={settings.logoUrl}
-        permissions={permissions}
-        features={features}
-        businessSettingsManagementEnabled={isBusinessSettingsManagementEnabled()}
-        pendingOrders={stats.pendingOrders}
-        lowStock={stats.lowStockCount}
-        unpaidInvoices={stats.unpaidInvoicesCount}
-      />
-      <SidebarInset>
-        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-header/80 px-4 backdrop-blur-sm print:hidden">
-          <SidebarTrigger />
-          <Separator orientation="vertical" className="h-4" />
-        </header>
-        <main className="flex min-w-0 flex-1 flex-col gap-4 p-4 print:p-0">
-          <div className="w-full min-w-0 lg:mx-auto lg:max-w-350">
-            <UnsavedChangesProvider>{children}</UnsavedChangesProvider>
+    <OrderNotifications
+      key={session.user.id}
+      adminId={
+        canReceiveOrders(features.ECOMMERCE, effectivePermissions)
+          ? session.user.id
+          : null
+      }
+    >
+      <SidebarProvider
+        defaultOpen={(await cookies()).get("sidebar_state")?.value !== "false"}
+      >
+        <AppSidebar
+          adminName={session?.user?.name ?? ""}
+          appName={settings.appName}
+          logoUrl={settings.logoUrl}
+          permissions={permissions}
+          features={features}
+          businessSettingsManagementEnabled={isBusinessSettingsManagementEnabled()}
+          pendingOrders={stats.pendingOrders}
+          lowStock={stats.lowStockCount}
+          unpaidInvoices={stats.unpaidInvoicesCount}
+        />
+        <SidebarInset>
+          <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-header px-2 sm:px-4 print:hidden">
+            <SidebarTrigger />
+            <Separator orientation="vertical" className="h-4" />
+            <WorkspaceTools
+              navigation={[
+                permissions,
+                features,
+                isBusinessSettingsManagementEnabled(),
+              ]}
+              counts={{
+                pendingOrders: stats.pendingOrders,
+                lowStock: stats.lowStockCount,
+                unpaidInvoices: stats.unpaidInvoicesCount,
+              }}
+              name={session.user.name ?? ""}
+            />
+          </header>
+          <div className="flex min-w-0 flex-1 flex-col gap-4 p-3 sm:p-5 xl:p-6 print:p-0">
+            <div className="workspace w-full min-w-0">
+              <UnsavedChangesProvider>{children}</UnsavedChangesProvider>
+            </div>
           </div>
-        </main>
-      </SidebarInset>
-    </SidebarProvider>
+        </SidebarInset>
+      </SidebarProvider>
+    </OrderNotifications>
   );
 }

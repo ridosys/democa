@@ -79,7 +79,7 @@ export function CategoryRail({
                   type="button"
                   onClick={() => onSelect(row.id, row.name)}
                   className={cn(
-                    "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-sm transition-colors",
+                    "flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-sm transition-colors",
                     active
                       ? "bg-primary text-primary-foreground"
                       : "hover:bg-muted",

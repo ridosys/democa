@@ -1,5 +1,21 @@
 export const en = {
   common: {
+    increase: "Increase quantity",
+    decrease: "Decrease quantity",
+    navigation: "Navigation",
+    toggleSidebar: "Toggle sidebar",
+    close: "Close",
+    allItems: "All",
+    findPage: "Find a page",
+    toggleTheme: "Switch theme",
+    alerts: "Alerts",
+    compactRows: "Compact rows",
+    visibleColumns: "Visible columns",
+    resetFilters: "Reset filters",
+    productDetails: "Product details",
+    pricing: "Pricing",
+    overview: "Overview",
+    sortPage: "Sort this page",
     save: "Save",
     cancel: "Cancel",
     delete: "Delete",
@@ -73,6 +89,7 @@ export const en = {
     unknownEmployee: "Unknown",
     deletePasswordError: "Incorrect password",
     unsavedChanges: "Unsaved changes",
+    discardChanges: "Discard changes",
     unsavedChangesLeaveConfirm:
       "You have unsaved changes. If you leave this page, your edits may be lost. Continue?",
   },
@@ -424,6 +441,8 @@ export const en = {
     },
   },
   products: {
+    showOnline: "Show in online store",
+    showOnlineHint: "Active products appear in the published store during their scheduled dates.",
     addProduct: "Add product",
     searchPlaceholder: "Search by name, SKU, or barcode...",
     stockFilterLabel: "Stock status",
@@ -627,6 +646,7 @@ export const en = {
     customerNotFoundError: "Customer not found",
     productNotFoundError: "One of the products was not found",
     createError: "An error occurred while creating the order",
+    onlineOrderNotice: "Manage this order in Online Store → Orders.",
     cannotDeleteLinkedError:
       "This order cannot be deleted because it is linked to an earlier invoice",
     bulkDeleteErrorTemplate:
@@ -1657,6 +1677,7 @@ export const en = {
       SUPPLIERS: "Suppliers",
       EXPENSES: "Expenses",
       REPORTS: "Reports",
+      ECOMMERCE: "Online Store",
       RETURNS: "Returns",
     },
   },
@@ -1746,6 +1767,10 @@ export const en = {
     },
     business: {
       validationError: "Please check the entered data",
+      intro: "Choose a business type and the features available to your store.",
+      saveChanges: "Save changes",
+      featureColumn: "Feature",
+      builtInNames: { RETAIL: "Retail", CAFE: "Café" },
       typeTitle: "Business type",
       typeDescription:
         "Which business type is active determines the default set of features enabled for this installation. Add your own business types below and set each one's defaults in the preset grid.",
@@ -1810,6 +1835,7 @@ export const en = {
           label: "Customers",
           description: "Makes the Customers section (/dashboard/customers) reachable.",
         },
+        ECOMMERCE: { label: "Online Store", description: "Enable online selling. Publication is a separate step." },
         WAITERS: {
           label: "Waiters",
           description:

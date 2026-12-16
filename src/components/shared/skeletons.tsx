@@ -11,10 +11,10 @@ export function PageHeaderSkeleton({ withAction = true }: { withAction?: boolean
         <Skeleton className="size-10 shrink-0 rounded-xl" />
         <div className="space-y-2">
           <Skeleton className="h-7 w-40" />
-          <Skeleton className="h-4 w-56" />
+          <Skeleton className="h-4 w-44" />
         </div>
       </div>
-      {withAction && <Skeleton className="h-8 w-28" />}
+      {withAction && <Skeleton className="h-10 w-28" />}
     </div>
   );
 }
@@ -22,7 +22,7 @@ export function PageHeaderSkeleton({ withAction = true }: { withAction?: boolean
 /** Matches the sm:grid-cols-N StatCard rows used on dashboard/report pages. */
 export function StatCardsSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className={count === 3 ? "grid gap-3 md:grid-cols-3" : "metric-grid"}>
       {Array.from({ length: count }).map((_, index) => (
         <Card key={index} className="gap-3">
           <CardContent className="flex items-center justify-between gap-3">
@@ -30,7 +30,7 @@ export function StatCardsSkeleton({ count = 4 }: { count?: number }) {
               <Skeleton className="h-4 w-24" />
               <Skeleton className="h-7 w-20" />
             </div>
-            <Skeleton className="size-11 shrink-0 rounded-xl" />
+            <Skeleton className="size-7 shrink-0 rounded-xl" />
           </CardContent>
         </Card>
       ))}
@@ -42,12 +42,13 @@ export function StatCardsSkeleton({ count = 4 }: { count?: number }) {
 export function AnalyticsFilterBarSkeleton({ presets = 5 }: { presets?: number }) {
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2 ring-1 ring-foreground/10">
-      <div className="flex flex-wrap items-center gap-1">
+      <Skeleton className="h-10 w-full md:hidden" />
+      <div className="hidden flex-wrap items-center gap-1 md:flex">
         {Array.from({ length: presets }).map((_, index) => (
           <Skeleton key={index} className="h-9 w-16" />
         ))}
       </div>
-      <div className="mx-1 h-6 w-px bg-border" />
+      <div className="mx-1 hidden h-6 w-px bg-border 2xl:block" />
       <Skeleton className="h-9 w-36" />
       <Skeleton className="h-9 w-36" />
       <Skeleton className="h-9 w-16" />

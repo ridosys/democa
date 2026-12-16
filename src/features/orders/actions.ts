@@ -17,6 +17,14 @@ import { withDocumentNumber } from "@/lib/document-number";
 import { getDictionary } from "@/i18n/server";
 import { formatMessage } from "@/i18n/format";
 
+// Online stock and fulfillment transitions share the locked WebOrder lifecycle.
+async function isOnlineOrder(id: string) {
+  return Boolean(await prisma.order.findFirst({
+    where: { id, source: "ECOMMERCE" },
+    select: { id: true },
+  }));
+}
+
 type ActionResult = { error?: string; success?: boolean };
 
 export type ConflictCustomer = {
@@ -42,6 +50,7 @@ export async function updateOrderStatus(
   const access = await requirePermission("ORDERS_MANAGE");
   if (!access.ok) return { error: access.error };
   const t = await getDictionary();
+  if (await isOnlineOrder(id)) return { error: t.orders.onlineOrderNotice };
 
   if (!VALID_STATUSES.includes(status as OrderStatus)) {
     return { error: t.orders.invalidStatusError };
@@ -155,6 +164,7 @@ export async function updateOrderItems(
   const access = await requirePermission("ORDERS_MANAGE");
   if (!access.ok) return { error: access.error };
   const t = await getDictionary();
+  if (await isOnlineOrder(orderId)) return { error: t.orders.onlineOrderNotice };
 
   const parsed = orderItemsSchema.safeParse(input);
   if (!parsed.success) return { error: t.orders.validationError };
@@ -244,6 +254,7 @@ export async function reassignOrderCustomer(
   const access = await requirePermission("ORDERS_MANAGE");
   if (!access.ok) return { error: access.error };
   const t = await getDictionary();
+  if (await isOnlineOrder(orderId)) return { error: t.orders.onlineOrderNotice };
 
   const parsed = reassignOrderCustomerSchema.safeParse(input);
   if (!parsed.success) return { error: t.orders.validationError };
@@ -296,6 +307,7 @@ export async function saveOrderCustomerInfo(
   const access = await requirePermission("ORDERS_MANAGE");
   if (!access.ok) return { error: access.error };
   const t = await getDictionary();
+  if (await isOnlineOrder(orderId)) return { error: t.orders.onlineOrderNotice };
 
   const parsed = customerSchema.safeParse(input);
   if (!parsed.success) return { error: t.orders.validationError };
@@ -397,7 +409,7 @@ export async function saveOrderCustomerInfo(
       data: { customerId: customer.id, ...snapshotData },
     }),
     prisma.order.updateMany({
-      where: { customerId: customer.id, NOT: { id: orderId } },
+      where: { customerId: customer.id, source:{not:"ECOMMERCE"}, NOT: { id: orderId } },
       data: snapshotData,
     }),
     prisma.invoice.updateMany({
@@ -559,6 +571,7 @@ export async function deleteOrder(id: string): Promise<ActionResult> {
   const access = await requirePermission("ORDERS_MANAGE");
   if (!access.ok) return { error: access.error };
   const t = await getDictionary();
+  if (await isOnlineOrder(id)) return { error: t.orders.onlineOrderNotice };
 
   const order = await prisma.order.findUnique({
     where: { id },
@@ -599,7 +612,7 @@ export async function deleteOrders(ids: string[]): Promise<ActionResult> {
         where: { id },
         include: { items: true, invoice: { select: { id: true } } },
       });
-      if (!order || order.invoice) {
+      if (!order || order.invoice || order.source==="ECOMMERCE") {
         failedCount++;
         continue;
       }

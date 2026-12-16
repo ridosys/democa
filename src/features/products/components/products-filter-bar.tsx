@@ -1,8 +1,9 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useTransition } from "react";
-import { Loader2 } from "lucide-react";
+import { useTransition } from "@/hooks/use-activity";
+import { Button } from "@/components/ui/button";
+import { Loader2, X } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -13,7 +14,8 @@ import {
 } from "@/components/ui/select";
 import { useT } from "@/i18n/locale-provider";
 
-export function ProductsFilterBar() {
+type Option = { id: string; name: string };
+export function ProductsFilterBar({ categories, brands }: { categories: Option[]; brands: Option[] }) {
   const t = useT();
   const router = useRouter();
   const pathname = usePathname();
@@ -31,8 +33,24 @@ export function ProductsFilterBar() {
     });
   }
 
+  const chips = [
+    ["category", categories.find(item => item.id === searchParams.get("category"))?.name],
+    ["brand", brands.find(item => item.id === searchParams.get("brand"))?.name],
+    ["q", searchParams.get("q")],
+  ] as const;
+
   return (
-    <div className="flex flex-wrap items-end gap-3">
+    <>
+    <div className="flex min-w-0 flex-[1_1_34rem] flex-wrap items-end gap-3">
+      {(["category", "brand"] as const).map(key => (
+        <FilterSelect key={key}
+          label={key === "category" ? t.products.categoryLabel : t.products.brandLabel}
+          value={searchParams.get(key) ?? "all"}
+          disabled={isPending}
+          onChange={value => updateParam(key, value, "all")}
+          options={[["all", t.common.allItems], ...(key === "category" ? categories : brands).map(({id,name}): [string,string] => [id,name])]}
+        />
+      ))}
       <FilterSelect
         label={t.products.stockFilterLabel}
         value={searchParams.get("stock") ?? "all"}
@@ -58,6 +76,20 @@ export function ProductsFilterBar() {
       />
       {isPending && <Loader2 className="size-4 animate-spin self-center text-muted-foreground" />}
     </div>
+    {["q","stock","sort","category","brand"].some(key => searchParams.has(key)) && (
+      <div className="flex w-full flex-wrap items-center gap-2 border-t pt-2">
+        {chips.map(([key,value]) => value && (
+          <Button key={key} size="xs" variant="secondary" className="max-w-full"
+            onClick={() => updateParam(key,"","")}>
+            <bdi className="truncate">{value}</bdi><X />
+          </Button>
+        ))}
+        <Button variant="ghost" onClick={() => startTransition(() => router.replace(pathname, {scroll:false}))}>
+          <X />{t.common.resetFilters}
+        </Button>
+      </div>
+    )}
+    </>
   );
 }
 
@@ -76,10 +108,10 @@ function FilterSelect({
 }) {
   const currentLabel = options.find(([option]) => option === value)?.[1];
   return (
-    <div className="space-y-1.5">
+    <div className="min-w-0 flex-[1_1_9rem] space-y-1.5">
       <Label className="text-xs text-muted-foreground">{label}</Label>
       <Select value={value} disabled={disabled} onValueChange={(next) => next && onChange(next)}>
-        <SelectTrigger className="w-full sm:w-52">
+        <SelectTrigger aria-label={label} className="w-full">
           <SelectValue>{currentLabel}</SelectValue>
         </SelectTrigger>
         <SelectContent>

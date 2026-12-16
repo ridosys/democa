@@ -1,5 +1,6 @@
 "use client";
 
+import { useActivity } from "@/hooks/use-activity";
 import { useActionState } from "react";
 import { authenticate } from "@/features/auth/actions";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ export function LoginForm() {
     undefined,
   );
 
+  useActivity(isPending);
   return (
     <form action={formAction} className="space-y-4">
       <div className="space-y-2">
@@ -21,6 +23,7 @@ export function LoginForm() {
         <Input
           id="email"
           name="email"
+          dir="ltr"
           type="email"
           required
           autoComplete="email"
@@ -44,7 +47,8 @@ export function LoginForm() {
       )}
       <Button
         type="submit"
-        className={`w-full ${isPending ? "animate-pulse cursor-not-allowed" : "cursor-pointer"}`}
+        className="app-working h-11 w-full"
+        aria-busy={isPending}
         disabled={isPending}
       >
         {isPending ? t.auth.loggingIn : t.auth.loginButton}

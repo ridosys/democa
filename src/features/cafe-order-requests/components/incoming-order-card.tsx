@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useTransition } from "@/hooks/use-activity";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, Loader2, X } from "lucide-react";
