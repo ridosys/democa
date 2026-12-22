@@ -22,6 +22,7 @@ export const featureIcons = {
   RETAIL_CAISSE: ReceiptText,
   CAFE_CAISSE: ReceiptText,
   CUSTOMERS: Users,
+  CHEQUES: ReceiptText,
   ECOMMERCE: Store,
   WAITERS: ConciergeBell,
 } satisfies Record<FeatureKey, typeof Store>;

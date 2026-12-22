@@ -1,3 +1,4 @@
+import {access as chequeAccess} from "@/features/cheques/access";
 import { FileText } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { BackButton } from "@/components/shared/back-button";
@@ -42,6 +43,7 @@ export default async function NewInvoicePage() {
         action={<BackButton fallbackHref="/dashboard/invoices" />}
       />
       <InvoiceForm
+        cheques={!!(await chequeAccess())?.manage}
         products={products}
         customers={customers}
         categories={categories}

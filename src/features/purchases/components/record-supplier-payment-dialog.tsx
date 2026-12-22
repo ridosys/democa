@@ -30,16 +30,18 @@ import type { PaymentMethod } from "@/generated/prisma/client";
 const PAYMENT_METHODS_NO_BALANCE: PaymentMethod[] = [
   "CASH",
   "BANK_TRANSFER",
-  "CREDIT_CARD",
+  "BANK_CARD",
   "OTHER",
   "BALANCE",
 ];
 
 export function RecordSupplierPaymentDialog({
+  chequeParty,
   purchaseOrderId,
   remaining,
   supplierBalance,
 }: {
+  chequeParty?:string|null;
   purchaseOrderId: string;
   remaining: number;
   supplierBalance: number;
@@ -56,6 +58,9 @@ export function RecordSupplierPaymentDialog({
   }
 
   function handleMethodChange(value: string | null) {
+    if(value==="CHEQUE" && chequeParty){
+      window.location.assign("/dashboard/cheques?"+new URLSearchParams({new:"ISSUED",party:chequeParty,focus:purchaseOrderId}));return;
+    }
     if (!value) return;
     setMethod(value as PaymentMethod);
   }
@@ -139,6 +144,7 @@ export function RecordSupplierPaymentDialog({
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
+                {chequeParty && <SelectItem value="CHEQUE">{t.statusLabels.paymentMethod.CHEQUE}</SelectItem>}
                   {PAYMENT_METHODS_NO_BALANCE.map((value) => (
                     <SelectItem key={value} value={value}>
                       {t.statusLabels.paymentMethod[value]}

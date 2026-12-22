@@ -8,6 +8,7 @@ export const FEATURE_KEYS = [
   "CUSTOMERS",
   "WAITERS",
   "ECOMMERCE",
+  "CHEQUES",
 ] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 

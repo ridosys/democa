@@ -488,7 +488,7 @@ export function OnlinePayment({
                 className="rounded-md border bg-card p-2"
               >
                 {(
-                  ["CASH", "BANK_TRANSFER", "CREDIT_CARD", "OTHER"] as const
+                  ["CASH", "BANK_TRANSFER", "BANK_CARD", "OTHER"] as const
                 ).map((m) => (
                   <option key={m} value={m}>
                     {dict.statusLabels.paymentMethod[m]}

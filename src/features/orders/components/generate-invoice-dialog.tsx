@@ -43,7 +43,7 @@ type PaymentLine = { method: PaymentMethod; amount: number };
 const PAYMENT_METHODS: PaymentMethod[] = [
   "CASH",
   "BANK_TRANSFER",
-  "CREDIT_CARD",
+  "BANK_CARD",
   "BALANCE",
   "OTHER",
 ];

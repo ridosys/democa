@@ -63,7 +63,7 @@ import type { PrintMethod } from "@/lib/print-method";
 type ProductFeed = { items: PosProduct[]; total: number; nextOffset: number | null };
 type CategoryFeed = { total: number; items: PosCategory[]; nextOffset: number | null };
 
-const PAYMENT_METHODS: PaymentMethod[] = ["CASH", "BANK_TRANSFER", "CREDIT_CARD", "OTHER"];
+const PAYMENT_METHODS: PaymentMethod[] = ["CASH", "BANK_TRANSFER", "BANK_CARD", "OTHER"];
 
 function langFromLocale(locale: Locale): InvoiceLanguage {
   return locale === "en" ? "EN" : locale === "fr" ? "FR" : "AR";

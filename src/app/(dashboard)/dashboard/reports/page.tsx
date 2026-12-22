@@ -1,3 +1,4 @@
+import {access as chequeAccess} from "@/features/cheques/access";
 import Link from "next/link";
 import {
   BarChart3,
@@ -18,6 +19,12 @@ export default async function ReportsPage() {
   const t = await getDictionary();
 
   const REPORTS = [
+    ...((await chequeAccess()) ? [{
+      href: "/dashboard/cheques",
+      icon: BarChart3,
+      title: t.settings.business.features.CHEQUES.label,
+      description: t.settings.business.features.CHEQUES.description,
+    }] : []),
     {
       href: "/dashboard/reports/products",
       icon: Package,

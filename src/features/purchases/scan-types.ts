@@ -46,8 +46,8 @@ export type ScanErrorCode =
   | "unsupported_file"
   | "file_too_large"
   | "pdf_render_failed"
-  | "deepseek_config"
-  | "deepseek_failed"
+  | "ai_config"
+  | "ai_failed"
   | "invalid_ai_json"
   | "no_items"
   | "internal";

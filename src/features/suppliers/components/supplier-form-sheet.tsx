@@ -29,7 +29,11 @@ type SupplierRecord = {
 export function SupplierFormSheet({
   open,
   supplier,
+  onOpenChange,
+  onCreated,
 }: {
+  onCreated?: (id: string) => void;
+  onOpenChange?: (open: boolean) => void;
   open: boolean;
   supplier?: SupplierRecord;
 }) {
@@ -56,6 +60,7 @@ export function SupplierFormSheet({
   useUnsavedChanges(isDirty, { guardHistory: false });
 
   function close() {
+    if (onOpenChange) return onOpenChange(false);
     const params = new URLSearchParams(searchParams.toString());
     params.delete("new");
     params.delete("edit");
@@ -75,6 +80,9 @@ export function SupplierFormSheet({
       }
 
       toast.success(supplier ? t.suppliers.toastUpdated : t.suppliers.toastCreated);
+      if (!supplier && "supplierId" in result && typeof result.supplierId === "string") {
+        onCreated?.(result.supplierId);
+      }
       close();
     });
   }

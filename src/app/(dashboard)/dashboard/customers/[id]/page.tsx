@@ -1,3 +1,4 @@
+import {Related} from "@/features/cheques/related";
 import { ProfileNavigation } from "@/components/shared/profile-navigation";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -305,6 +306,7 @@ export default async function CustomerProfilePage({
 
   return (
     <div className="space-y-6">
+      <Related customerId={customer.id} />
       <PageHeader
         title={customer.name}
         icon={UserCircle}

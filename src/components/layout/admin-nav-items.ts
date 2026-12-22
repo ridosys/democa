@@ -1,4 +1,5 @@
 import {
+  Landmark,
   LayoutDashboard,
   Package,
   FolderTree,
@@ -81,6 +82,10 @@ export function getAdminNavGroups(
           permission: "DASHBOARD_VIEW",
         },
       ],
+    },
+    {
+      label: t.settings.business.features.CHEQUES.label,
+      items: [{href:"/dashboard/cheques", label:t.settings.business.features.CHEQUES.label, icon:Landmark, permission:"CHEQUES_VIEW",requiredFeature:"CHEQUES"}],
     },
     {
       label: t.settings.business.features.ECOMMERCE.label,
@@ -216,6 +221,12 @@ export function getAdminNavGroups(
           label: t.admin.roles,
           icon: ShieldCheck,
           permission: "USERS_MANAGE",
+        },
+        {
+          href: "/dashboard/settings/cheques",
+          label: t.chequeSettings.title,
+          icon: Landmark,
+          permission: "SETTINGS_MANAGE",
         },
         {
           href: "/dashboard/settings/appearance",

@@ -1,3 +1,5 @@
+import {access as chequeAccess} from "@/features/cheques/access";
+import {Related} from "@/features/cheques/related";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ClipboardList, Printer, UserCircle, Undo2 } from "lucide-react";
@@ -66,6 +68,7 @@ export default async function PurchaseOrderDetailPage({
 
   return (
     <div className="space-y-6">
+      <Related supplierId={order.supplierId} focus={order.id} />
       <PageHeader
         title={formatMessage(t.purchases.detailTitle, { number: order.orderNumber })}
         icon={ClipboardList}
@@ -289,6 +292,7 @@ export default async function PurchaseOrderDetailPage({
               </p>
               {remaining > 0 && (
                 <RecordSupplierPaymentDialog
+              chequeParty={(await chequeAccess())?.manage ? order.supplierId : null}
                   purchaseOrderId={order.id}
                   remaining={remaining}
                   supplierBalance={Number(order.supplier.balance)}

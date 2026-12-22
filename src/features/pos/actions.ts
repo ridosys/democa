@@ -122,6 +122,7 @@ export async function createPosSale(input: unknown): Promise<
       redirect: false,
       permission: "POS_MANAGE",
       posSaleToken: data.saleToken,
+      cheque:data.cheque,
       excessToBalance: credited > 0.005,
     },
   );

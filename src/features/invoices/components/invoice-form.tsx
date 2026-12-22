@@ -1,4 +1,5 @@
 "use client";
+import {TenderFields, type Tender} from "@/features/cheques/tender";
 
 import { useRef, useState } from "react";
 import { useTransition } from "@/hooks/use-activity";
@@ -439,6 +440,7 @@ type InvoiceRecord = {
 } | null;
 
 export function InvoiceForm({
+  cheques,
   invoice,
   products,
   customers,
@@ -447,6 +449,7 @@ export function InvoiceForm({
   orderId,
   payments,
 }: {
+  cheques?:boolean;
   invoice?: InvoiceRecord;
   products: ProductOption[];
   customers: CustomerOption[];
@@ -497,6 +500,7 @@ export function InvoiceForm({
     },
   });
 
+  const [cheque,setCheque]=useState<Tender>();
   const customerId = watch("customerId");
   const selectedCustomer = customers.find((c) => c.id === customerId);
   const customerBalance = selectedCustomer?.balance ?? 0;
@@ -584,6 +588,7 @@ export function InvoiceForm({
             allowNegativeStock: allowNegativeStockRef.current,
           })
         : await createInvoice(values, {
+            cheque:cheque?.customerId===values.customerId?cheque:undefined,
             excessToBalance,
             allowNegativeStock: allowNegativeStockRef.current,
           });
@@ -619,6 +624,9 @@ export function InvoiceForm({
       return;
     }
 
+    if(cheque?.customerId===values.customerId && cheque && values.payments.reduce((s,p)=>s+p.amount,0)>=total){
+      toast.error(t.invoices.validationError);return;
+    }
     const request = checkBalanceConfirmation({
       total,
       customerBalance,
@@ -863,6 +871,7 @@ export function InvoiceForm({
               )}
             </div>
 
+            {!invoice && cheques && customerId && <TenderFields key={customerId} customerId={customerId} value={cheque} change={setCheque}/>}
             {!invoice && (
               <PaymentFieldsSection
                 control={control}

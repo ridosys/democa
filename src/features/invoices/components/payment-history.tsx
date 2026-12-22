@@ -68,6 +68,7 @@ export function PaymentHistory({ payments }: { payments: PaymentRow[] }) {
                   <p className="text-xs text-muted-foreground">
                     {formatDateTime(payment.createdAt)}
                   </p>
+                  {payment.method !== "CHEQUE" && <>
                   <EditPaymentDialog
                     paymentId={payment.id}
                     initialAmount={payment.amount}
@@ -80,6 +81,7 @@ export function PaymentHistory({ payments }: { payments: PaymentRow[] }) {
                       amount: formatCurrency(payment.amount, locale),
                     })}
                   />
+                  </>}
                 </div>
               </li>
             ))}

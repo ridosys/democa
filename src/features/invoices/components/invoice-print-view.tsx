@@ -1,3 +1,7 @@
+import {access as chequeAccess} from "@/features/cheques/access";
+import {labels as chequeLabels} from "@/features/cheques/labels";
+import {sum} from "@/features/cheques/rules";
+import {prisma} from "@/lib/prisma";
 import { InvoicePrintTotals } from "@/features/invoices/components/invoice-print-totals";
 import { AutoPrint } from "@/features/invoices/components/auto-print";
 import { ReceiptPaper } from "@/components/shared/receipt-paper";
@@ -64,6 +68,7 @@ export async function InvoicePrintView({
   autoPrint?: boolean;
 }) {
   const t = INVOICE_PRINT_LABELS[lang];
+  const pending = await chequeAccess() ? await prisma.chequeAllocation.findMany({where:{invoiceId:invoice.id,phase:"PENDING"},select:{amount:true}}) : [];
   const dir = lang === "ar" ? "rtl" : "ltr";
 
   const itemsTotal = invoice.items.reduce(
@@ -148,6 +153,7 @@ export async function InvoicePrintView({
               />
             }
           />
+          {pending.length>0 && <p>{chequeLabels(lang).reserved} · {sum(pending.map(p=>p.amount)).toFixed(2)} MAD</p>}
         </ReceiptPaper>
       </div>
     </div>

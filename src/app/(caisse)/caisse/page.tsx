@@ -1,3 +1,4 @@
+import {access as chequeAccess} from "@/features/cheques/access";
 import { auth } from "@/lib/auth";
 import { canAccessDashboard } from "@/lib/permissions";
 import { requireFeature } from "@/lib/features";
@@ -28,6 +29,7 @@ export default async function CaissePage() {
 
   return (
     <PosWorkspace
+      cheques={!!(await chequeAccess())?.manage}
       adminName={session?.user?.name ?? ""}
       logoUrl={settings.logoUrl}
       locale={locale}

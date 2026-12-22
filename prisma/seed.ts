@@ -17,6 +17,8 @@ async function main() {
     );
   }
 
+  await prisma.chequeSettings.upsert({ where: { id: "main" }, create: { id: "main" }, update: {} });
+
   const hashedPassword = await bcrypt.hash(password, 12);
 
   const adminRole = await prisma.role.upsert({

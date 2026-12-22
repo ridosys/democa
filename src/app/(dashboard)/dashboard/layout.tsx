@@ -1,3 +1,4 @@
+import { ChequeNotifications } from "@/features/cheques/notifications";
 import { OrderNotifications } from "@/features/store/order-notifications";
 import { canReceiveOrders } from "@/features/store/order-alerts";
 import { cookies } from "next/headers";
@@ -67,6 +68,7 @@ export default async function DashboardLayout({
           unpaidInvoices={stats.unpaidInvoicesCount}
         />
         <SidebarInset>
+          {features.CHEQUES && (permissions==="full" || permissions.includes("CHEQUES_VIEW")) && <ChequeNotifications adminId={session.user.id}/>}
           <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-header px-2 sm:px-4 print:hidden">
             <SidebarTrigger />
             <Separator orientation="vertical" className="h-4" />

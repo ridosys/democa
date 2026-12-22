@@ -318,7 +318,7 @@ export async function payOnlineOrder(input: unknown) {
       invoiceId: id.nullable(),
       expectedPaid: z.string().regex(/^\d+\.\d{2}$/),
       amount: z.string().regex(/^\d{1,8}(\.\d{1,2})?$/),
-      method: z.enum(["CASH", "BANK_TRANSFER", "CREDIT_CARD", "OTHER"]),
+      method: z.enum(["CASH", "BANK_TRANSFER", "BANK_CARD", "OTHER"]),
     })
     .parse(input);
   const { getOrCreateInvoiceForOrder, recordPayment } =

@@ -59,6 +59,7 @@ export function SupplierPaymentHistory({
                   <p className="text-xs text-muted-foreground">
                     {formatDateTime(payment.createdAt)}
                   </p>
+                  {payment.method !== "CHEQUE" && <>
                   <PasswordConfirmDeleteDialog
                     action={(password) =>
                       deleteSupplierPayment(payment.id, password)
@@ -67,6 +68,7 @@ export function SupplierPaymentHistory({
                       amount: formatCurrency(payment.amount, locale),
                     })}
                   />
+                  </>}
                 </div>
               </li>
             ))}

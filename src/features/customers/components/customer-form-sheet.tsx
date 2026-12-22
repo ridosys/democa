@@ -50,7 +50,9 @@ export function CustomerFormSheet({
   open,
   customer,
   onOpenChange,
+  onCreated,
 }: {
+  onCreated?: (id: string) => void;
   open: boolean;
   customer?: CustomerRecord;
   /** Overrides the default URL-param-driven close behavior (used on the customers list page). */
@@ -141,6 +143,9 @@ export function CustomerFormSheet({
       }
 
       toast.success(customer ? t.customers.toastUpdated : t.customers.toastCreated);
+      if (!customer && "customerId" in result && typeof result.customerId === "string") {
+        onCreated?.(result.customerId);
+      }
       close();
     });
   }

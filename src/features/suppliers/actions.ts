@@ -40,7 +40,7 @@ export async function adjustSupplierBalance(
   return { success: true };
 }
 
-export async function createSupplier(input: unknown): Promise<ActionResult> {
+export async function createSupplier(input: unknown): Promise<ActionResult & { supplierId?: string }> {
   const access = await requirePermission("SUPPLIERS_MANAGE");
   if (!access.ok) return { error: access.error };
   const t = await getDictionary();
@@ -48,7 +48,8 @@ export async function createSupplier(input: unknown): Promise<ActionResult> {
   const parsed = supplierSchema.safeParse(input);
   if (!parsed.success) return { error: t.suppliers.validationError };
 
-  await prisma.supplier.create({
+  const supplier = await prisma.supplier.create({
+    select: { id: true },
     data: {
       name: parsed.data.name,
       phone: parsed.data.phone || null,
@@ -59,7 +60,7 @@ export async function createSupplier(input: unknown): Promise<ActionResult> {
   });
 
   revalidatePath("/dashboard/suppliers");
-  return { success: true };
+  return { success: true, supplierId: supplier.id };
 }
 
 export async function updateSupplier(

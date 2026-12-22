@@ -1,3 +1,5 @@
+import {access as chequeAccess} from "@/features/cheques/access";
+import {Related} from "@/features/cheques/related";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FileText, Printer, RotateCcw } from "lucide-react";
@@ -73,6 +75,7 @@ export default async function InvoiceEditPage({
 
   return (
     <div className="space-y-6">
+      <Related customerId={invoice.customerId} focus={invoice.id} />
       <PageHeader
         title={formatMessage(t.invoices.detailTitle, { number: invoice.invoiceNumber })}
         icon={FileText}
@@ -125,6 +128,7 @@ export default async function InvoiceEditPage({
         </p>
         {remaining > 0 && (
           <RecordPaymentDialog
+              chequeParty={(await chequeAccess())?.manage ? invoice.customerId : null}
             invoiceId={invoice.id}
             remaining={remaining}
             customerBalance={customerBalance}

@@ -161,11 +161,11 @@ export async function POST(request: NextRequest) {
         } else if (error instanceof DeepSeekError) {
           const code: ScanErrorCode =
             error.code === "config"
-              ? "deepseek_config"
+              ? "ai_config"
               : error.code === "invalid_json" || error.code === "empty"
                 ? "invalid_ai_json"
-                : "deepseek_failed";
-          send({ stage: "error", code, message: error.message });
+                : "ai_failed";
+          send({ stage: "error", code, message: "AI scan unavailable" });
         } else {
           send({
             stage: "error",

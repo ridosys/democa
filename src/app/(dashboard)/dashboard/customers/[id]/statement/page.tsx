@@ -1,3 +1,6 @@
+import {access as chequeAccess} from "@/features/cheques/access";
+import {labels as chequeLabels} from "@/features/cheques/labels";
+import {prisma} from "@/lib/prisma";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ReceiptText } from "lucide-react";
@@ -48,6 +51,7 @@ export default async function CustomerStatementPage({
   ]);
   if (!statement) notFound();
 
+  const holds = await chequeAccess()?await prisma.chequeAllocation.findMany({where:{invoiceId:{in:statement.invoices.map(i=>i.id)},phase:"PENDING"},select:{id:true,invoiceId:true,amount:true,cheque:{select:{number:true}}}}):[];
   const totalInvoices = statement.invoices.reduce(
     (sum, invoice) => sum + invoice.total,
     0,
@@ -180,6 +184,7 @@ export default async function CustomerStatementPage({
                         className="mt-0.5 block text-xs font-normal text-muted-foreground [unicode-bidi:isolate] print:text-[9px]"
                       >
                         {formatStatementDate(invoice.createdAt)}
+                        {holds.filter(h=>h.invoiceId===invoice.id).map(h=><div key={h.id}>{chequeLabels(locale).reserved} · #{h.cheque.number} · {h.amount.toFixed(2)} MAD</div>)}
                       </span>
                     </td>
                     <td className="border-e px-4 py-3 font-medium print:py-2">

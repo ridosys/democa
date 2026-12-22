@@ -36,10 +36,12 @@ const LANG_LABEL: Record<SaleResult["language"], string> = {
 };
 
 export function SaleSuccessDialog({
+  chequeCustomer,
   sale,
   onNewSale,
   onEdit,
 }: {
+  chequeCustomer?: string;
   sale: SaleResult | null;
   onNewSale: () => void;
   /** Reverse the just-created invoice and drop back into the cart with the
@@ -106,6 +108,7 @@ export function SaleSuccessDialog({
           <Row label={t.pos.invoiceNumberLabel}>
             <span dir="ltr">{sale.invoiceNumber}</span>
           </Row>
+          {chequeCustomer && sale.paid < sale.total && <a className="block font-semibold underline" href={`/dashboard/cheques?new=RECEIVED&party=${chequeCustomer}&focus=${sale.invoiceId}`}>{t.settings.business.features.CHEQUES.label} ↗</a>}
           <Row label={t.pos.customerLabel}>{sale.customerName}</Row>
           <Row label={t.pos.totalLabel}>
             {formatCurrency(sale.total, locale)}

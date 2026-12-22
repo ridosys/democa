@@ -38,3 +38,7 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 ## Online Store
 
 See [Online Store setup and verification](ONLINE_STORE.md) for the opt-in storefront, permissions, migration, scheduled stock releases and tests.
+
+## Cheques
+
+See [Cheque management](CHEQUES.md) for activation, access, settlement, reminders and deployment.

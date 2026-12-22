@@ -4,6 +4,7 @@ import { PAYMENT_LINE_METHODS } from "@/features/invoices/schema";
 export { PAYMENT_LINE_METHODS };
 
 export const posSaleSchema = z.object({
+  cheque:z.unknown().optional(),
   saleToken: z.string().uuid(),
   customerId: z.string().min(1),
   language: z.enum(["AR", "EN", "FR"]),

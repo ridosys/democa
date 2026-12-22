@@ -16,7 +16,7 @@ export const invoiceItemSchema = z.object({
 export const PAYMENT_LINE_METHODS = [
   "CASH",
   "BANK_TRANSFER",
-  "CREDIT_CARD",
+  "BANK_CARD",
   "BALANCE",
   "OTHER",
 ] as const;

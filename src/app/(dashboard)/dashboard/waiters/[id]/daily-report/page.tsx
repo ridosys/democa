@@ -23,7 +23,12 @@ export default async function WaiterDailyReportPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ date?: string; paper?: string; text?: string; lang?: string }>;
+  searchParams: Promise<{
+    date?: string;
+    paper?: string;
+    text?: string;
+    lang?: string;
+  }>;
 }) {
   await requirePageAccess("ORDERS_VIEW");
   await requireFeature("WAITERS");
@@ -45,12 +50,18 @@ export default async function WaiterDailyReportPage({
 
   // The report is printed in its own language (`?lang=`), by default the
   // one set in Settings → Printing, else the staff member's UI language.
-  const lang = resolveInvoiceLang(requested.lang, settings.receiptLanguage ?? locale);
+  const lang = resolveInvoiceLang(
+    requested.lang,
+    settings.receiptLanguage ?? locale,
+  );
   const t = dictionaries[lang];
   const labels = t.waiters.dailyReport;
 
   const paper = resolveReceiptPaper(requested.paper, settings.receiptPaperSize);
-  const textSize = resolveReceiptTextSize(requested.text, settings.receiptTextSize);
+  const textSize = resolveReceiptTextSize(
+    requested.text,
+    settings.receiptTextSize,
+  );
   const dir = lang === "ar" ? "rtl" : "ltr";
 
   return (
@@ -68,7 +79,12 @@ export default async function WaiterDailyReportPage({
       />
 
       <div className="overflow-x-auto pb-2 print:overflow-visible print:pb-0">
-        <ReceiptPaper id="waiter-daily-report" paper={paper} textSize={textSize} dir={dir}>
+        <ReceiptPaper
+          id="waiter-daily-report"
+          paper={paper}
+          textSize={textSize}
+          dir={dir}
+        >
           <DailyReportBody
             style={settings.receiptStyle}
             report={report}

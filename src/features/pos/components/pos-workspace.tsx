@@ -1,4 +1,5 @@
 "use client";
+import {TenderFields, type Tender} from "@/features/cheques/tender";
 import { ActionProgress } from "@/components/shared/action-progress";
 import { MobileCounter } from "./mobile-counter";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -118,6 +119,7 @@ function round2(n: number) {
 }
 
 export function PosWorkspace({
+  cheques,
   adminName,
   logoUrl,
   locale,
@@ -126,6 +128,7 @@ export function PosWorkspace({
   initialProducts,
   initialCustomers,
 }: {
+  cheques: boolean;
   adminName: string;
   logoUrl: string | null;
   locale: Locale;
@@ -145,6 +148,7 @@ export function PosWorkspace({
   const [customer, setCustomer] = useState<PosCustomer | null>(null);
   const [lines, setLines] = useState<CartLine[]>([]);
   const [saleToken, setSaleToken] = useState(() => crypto.randomUUID());
+  const [cheque,setCheque]=useState<Tender>();
   const [method, setMethod] = useState<PosPaymentMethod>("CASH");
   const [paidAmount, setPaidAmount] = useState("");
   const [paidTouched, setPaidTouched] = useState(false);
@@ -336,6 +340,7 @@ export function PosWorkspace({
   }
 
   function resetSale() {
+    setCheque(undefined);
     clearPosSession();
     setLines([]);
     setCustomer(null);
@@ -407,6 +412,7 @@ export function PosWorkspace({
     const excessToBalance = opts?.excessToBalance ?? false;
     startTransition(async () => {
       const result = await createPosSale({
+        cheque:cheques && cheque?.customerId===customer.id ? cheque:undefined,
         saleToken,
         customerId: customer.id,
         language: langFromLocale(locale),
@@ -459,6 +465,7 @@ export function PosWorkspace({
   }
 
   function handleResume(held: HeldSale) {
+    setCheque(undefined);
     setCustomer(held.customer);
     setLines(held.lines);
     setResumedHeldId(held.id);
@@ -497,6 +504,10 @@ export function PosWorkspace({
   );
   const CartPanelView = customer && (
     <CartPanel
+      chequeFields={cheques && <TenderFields key={customer.id} customerId={customer.id} value={cheque} change={v=>{
+        if(v&&!cheque&&!paidTouched){setPaidAmount("0");setPaidTouched(true)}
+        setCheque(v)
+      }}/>}
       customer={customer}
       customerBalance={customer.balance}
       lines={lines}
@@ -614,6 +625,7 @@ export function PosWorkspace({
         <CustomerStep
           initialCustomers={initialCustomers}
           onSelect={(c) => {
+            setCheque(undefined);
             setCustomer(c);
             setActivePanel(1);
             setStep("sell");
@@ -677,6 +689,7 @@ export function PosWorkspace({
       )}
 
       <SaleSuccessDialog
+        chequeCustomer={cheques ? customer?.id : undefined}
         sale={sale}
         onNewSale={resetSale}
         onEdit={reopenSaleForEdit}

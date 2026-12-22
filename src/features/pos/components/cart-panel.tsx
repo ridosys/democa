@@ -21,6 +21,7 @@ import type { PosCustomer } from "@/features/pos/queries";
 import type { CartLine, PosPaymentMethod } from "./types";
 
 export function CartPanel({
+  chequeFields,
   customer,
   customerBalance,
   lines,
@@ -37,6 +38,7 @@ export function CartPanel({
   onSetPaidAmount,
   onPay,
 }: {
+  chequeFields?:React.ReactNode;
   customer: PosCustomer;
   customerBalance: number;
   lines: CartLine[];
@@ -212,6 +214,7 @@ export function CartPanel({
           <span className="tabular-nums">{formatCurrency(total, locale)}</span>
         </div>
 
+        {chequeFields}
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1">
             <label className="text-xs text-muted-foreground">

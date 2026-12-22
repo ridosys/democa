@@ -38,7 +38,7 @@ import type { PaymentMethod, PaymentStatus } from "@/generated/prisma/client";
 const PAYMENT_METHODS: PaymentMethod[] = [
   "CASH",
   "BANK_TRANSFER",
-  "CREDIT_CARD",
+  "BANK_CARD",
   "BALANCE",
   "OTHER",
 ];
@@ -53,6 +53,7 @@ export type OutstandingInvoiceRow = {
 };
 
 export function RecordPaymentDialog({
+  chequeParty,
   invoiceId,
   remaining,
   customerBalance = 0,
@@ -60,6 +61,7 @@ export function RecordPaymentDialog({
   customerId = null,
   outstandingInvoices = [],
 }: {
+  chequeParty?:string|null;
   invoiceId: string;
   remaining: number;
   customerBalance?: number;
@@ -134,6 +136,9 @@ export function RecordPaymentDialog({
   }
 
   function handleMethodChange(value: string | null) {
+    if(value==="CHEQUE" && chequeParty){
+      window.location.assign("/dashboard/cheques?"+new URLSearchParams({new:"RECEIVED",party:chequeParty,focus:invoiceId}));return;
+    }
     if (!value) return;
     const nextMethod = value as PaymentMethod;
     setMethod(nextMethod);
@@ -475,6 +480,7 @@ export function RecordPaymentDialog({
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
+                {chequeParty && <SelectItem value="CHEQUE">{t.statusLabels.paymentMethod.CHEQUE}</SelectItem>}
                 {PAYMENT_METHODS.map((value) => (
                   <SelectItem key={value} value={value}>
                     {t.statusLabels.paymentMethod[value]}

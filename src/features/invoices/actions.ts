@@ -1,4 +1,6 @@
 "use server";
+import {access as chequeAccess} from "@/features/cheques/access";
+import {invoiceCheque} from "@/features/cheques/ledger";
 
 import { consume, takeStock } from "@/features/store/transactions";
 import { randomUUID } from "node:crypto";
@@ -103,6 +105,7 @@ export async function createInvoice(
      * with the same token resolves to the existing invoice instead of
      * creating a second one. */
     posSaleToken?: string;
+    cheque?: unknown;
   },
 ): Promise<ActionResult & { invoiceId?: string }> {
   const access = await requirePermission(
@@ -111,6 +114,7 @@ export async function createInvoice(
   if (!access.ok) return { error: access.error };
   const t = await getDictionary();
 
+  if(options?.cheque && !(await chequeAccess())?.manage)return {error:t.invoices.validationError};
   // Idempotency: a POS sale that's already been committed under this token
   // must never create a second invoice (double-click, retried request).
   if (options?.posSaleToken) {
@@ -267,6 +271,10 @@ export async function createInvoice(
         invoiceNumber,
       });
 
+      if(options?.cheque){
+        if(!customerId || (options.cheque as {customerId?:string}).customerId!==customerId) throw Error();
+        await invoiceCheque(tx,access.adminId,created.id,customerId,options.cheque);
+      }
       return created.id;
     });
   } catch (error) {

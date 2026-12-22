@@ -1,3 +1,4 @@
+import {Related} from "@/features/cheques/related";
 import { ProfileNavigation } from "@/components/shared/profile-navigation";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -54,6 +55,7 @@ export default async function SupplierProfilePage({
 
   return (
     <div className="space-y-6">
+      <Related supplierId={supplier.id} />
       <PageHeader
         title={supplier.name}
         icon={Truck}
