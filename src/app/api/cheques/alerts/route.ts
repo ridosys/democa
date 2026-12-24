@@ -1,3 +1,6 @@
+import type { Prisma } from "@/generated/prisma/client";
+import { access } from "@/features/cheques/access";
+import { reminders, reminderFilter } from "@/features/cheques/reminders";
 import { hasFeature } from "@/lib/features";
 import { prisma } from "@/lib/prisma";
 import { rules, today } from "@/features/cheques/config";
@@ -28,23 +31,14 @@ export async function POST(req: Request) {
     });
     if (!rows.length) break;
     const data = rows.flatMap((c) => {
-      const alerts: { id: string; kind: string; chequeId: string }[] = [];
-      function add(kind: string, key: string) {
-        alerts.push({ id: [c.id, kind, key].join(":"), kind, chequeId: c.id });
-      }
-      if (days(now, date(c.createdAt)) >= config.stale) add("stale", "");
-      if (c.status !== "DEPOSITED") {
-        for (const [target, soon, late] of [
-          [date(c.deadline), "soon", "late"],
-          [date(c.planned), "plannedSoon", "delay"],
-        ]) {
-          if (!target) continue;
-          const n = days(target, now);
-          if (n < 0) add(late, target);
-          else if (!n || config.thresholds.includes(n))
-            add(soon, target + ":" + n);
-        }
-      }
+      const alerts: { id: string; kind: string; chequeId: string }[] =
+        reminders(c, now, config.thresholds).map(({ id, kind, chequeId }) => ({
+          id,
+          kind,
+          chequeId,
+        }));
+      if (days(now, date(c.createdAt)) >= config.stale)
+        alerts.push({ id: c.id + ":stale:", kind: "stale", chequeId: c.id });
       return alerts;
     });
     if (data.length)
@@ -56,15 +50,82 @@ export async function POST(req: Request) {
   return Response.json({ count });
 }
 
-
-import { access } from "@/features/cheques/access";
 export async function GET() {
   if (!(await access())) return new Response(null, { status: 403 });
-  const alerts = await prisma.chequeAlert.findMany({
-    where: { createdAt: { gte: new Date(Date.now() - 86400000) } },
-    select: { id: true, kind: true, chequeId: true },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take: 30,
-  });
+  const { thresholds } = await rules();
+  const now = today();
+  const fields = {
+    reference: true,
+    number: true,
+    amount: true,
+    currency: true,
+    type: true,
+    holder: true,
+    beneficiary: true,
+    customer: { select: { name: true } },
+    supplier: { select: { name: true } },
+  } as const;
+  function details(c: Prisma.ChequeGetPayload<{ select: typeof fields }>) {
+    return {
+      reference: c.reference,
+      number: c.number,
+      amount: c.amount.toString(),
+      currency: c.currency,
+      party:
+        c.customer?.name ??
+        c.supplier?.name ??
+        (c.type === "RECEIVED" ? c.holder : c.beneficiary),
+    };
+  }
+  // Recompute date reminders from current cheques so rescheduling or processing
+  // removes obsolete alerts, even between scheduled job runs.
+  const [due, events] = await Promise.all([
+    prisma.cheque.findMany({
+      where: reminderFilter(now, thresholds),
+      select: {
+        ...fields,
+        id: true,
+        deadline: true,
+        planned: true,
+        status: true,
+      },
+      orderBy: { id: "asc" },
+    }),
+    prisma.chequeAlert.findMany({
+      where: {
+        createdAt: { gte: new Date(Date.now() - 86400000) },
+        OR: [
+          { kind: "stale", cheque: { status: { in: [...open] } } },
+          { kind: "CLEARED", cheque: { status: "CLEARED" } },
+          { kind: "BOUNCED", cheque: { status: "BOUNCED" } },
+        ],
+      },
+      select: {
+        id: true,
+        kind: true,
+        chequeId: true,
+        createdAt: true,
+        cheque: { select: fields },
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 30,
+    }),
+  ]);
+  const active = due
+    .flatMap((c) =>
+      reminders(c, now, thresholds).map((r) => ({ ...r, cheque: details(c) })),
+    )
+    .sort((a, b) => a.remaining - b.remaining);
+  const alerts = [
+    ...active,
+    ...events.map(({ createdAt, cheque, ...event }) => ({
+      ...event,
+      cheque: details(cheque),
+      target: new Intl.DateTimeFormat("sv-SE", {
+        timeZone: "Africa/Casablanca",
+      }).format(createdAt),
+      remaining: null,
+    })),
+  ];
   return Response.json(alerts, { headers: { "Cache-Control": "no-store" } });
 }

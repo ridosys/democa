@@ -34,8 +34,11 @@ const words = {
     "Last 4 digits only|4 derniers chiffres uniquement|آخر أربعة أرقام فقط",
   amount: "Amount (MAD)|Montant (MAD)|المبلغ (درهم)",
   notes: "Notes|Notes|ملاحظات",
+  optional: "optional|facultatif|اختياري",
   reason: "Reason|Motif|السبب",
   save: "Save|Enregistrer|حفظ",
+  unconfirmed:
+    "Couldn’t confirm the save. Check the cheque before trying again.|Enregistrement non confirmé. Vérifiez le chèque avant de réessayer.|تعذر تأكيد الحفظ. تحقق من الشيك قبل إعادة المحاولة.",
   error:
     "Unable to save. Refresh and check permissions, status and available amounts.|Échec. Actualisez et vérifiez les droits, le statut et les montants disponibles.|تعذر الحفظ. حدّث الصفحة وتحقق من الصلاحيات والحالة والمبالغ المتاحة.",
   confirm: "Confirm this operation?|Confirmer cette opération ?|تأكيد العملية؟",
@@ -112,6 +115,7 @@ const words = {
   checkCurrency: "Only MAD amounts can be filled automatically. Verify the currency.|Seuls les montants en MAD sont remplis automatiquement. Vérifiez la devise.|يُملأ المبلغ تلقائيًا بالدرهم المغربي فقط. تحقق من العملة.",
   review:
     "I checked the scanned values|J’ai vérifié les données lues|راجعت البيانات المستخرجة",
+  dismissAlert: "Dismiss alert|Masquer l’alerte|إخفاء التنبيه",
   alerts: "Alerts|Alertes|التنبيهات",
 };
 export type Key = keyof typeof words;

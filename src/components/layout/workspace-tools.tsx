@@ -1,5 +1,8 @@
 "use client";
 
+import { useChequeAlerts } from "@/features/cheques/notifications";
+import { labels } from "@/features/cheques/labels";
+import { AlertList } from "./alert-list";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -26,9 +29,17 @@ type Props = {
     : never;
   counts: Record<string, number>;
   name: string;
+  adminId: string;
+  canViewCheques: boolean;
 };
 
-export function WorkspaceTools({ navigation, counts, name }: Props) {
+export function WorkspaceTools({
+  navigation,
+  counts,
+  name,
+  adminId,
+  canViewCheques,
+}: Props) {
   const { t, locale } = useLocale();
   const { onlineOrders, totalPending } = useOrderCounts();
   const badges: Record<string, number> = {
@@ -37,7 +48,12 @@ export function WorkspaceTools({ navigation, counts, name }: Props) {
     pendingOrders: totalPending ?? counts.pendingOrders,
   };
   const path = usePathname();
-  const [panel, setPanel] = useState<"search" | "alerts" | null>(null);
+  const [panel, setPanel] = useState<"search" | "alerts">("search");
+  const [isOpen, setOpen] = useState(false);
+  function openPanel(next: "search" | "alerts") {
+    setPanel(next);
+    setOpen(true);
+  }
   const [term, setTerm] = useState("");
   const groups = getAdminNavGroups(t, ...navigation);
   const pages = groups.flatMap((group) =>
@@ -50,18 +66,56 @@ export function WorkspaceTools({ navigation, counts, name }: Props) {
         (item.href !== "/dashboard" && path.startsWith(item.href + "/")),
     )
     .sort((a, b) => b.href.length - a.href.length)[0];
-  const alerts = pages.filter(
-    (item) => item.badgeKey && badges[item.badgeKey] > 0,
+  const chequeLabels = labels(locale);
+  const feed = useChequeAlerts(
+    adminId,
+    canViewCheques,
+    isOpen && panel === "alerts",
   );
-  const results =
-    panel === "alerts"
-      ? alerts
-      : pages.filter((item) =>
-          [item.label, item.group, item.href]
-            .join(" ")
-            .toLowerCase()
-            .includes(term.trim().toLowerCase()),
-        );
+  const storageKey = "alerts:dismissed:" + adminId;
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  useEffect(() => {
+    function restore() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+        setDismissed(Array.isArray(saved) ? saved : []);
+      } catch {
+        // Storage can be unavailable in private browsing.
+      }
+    }
+    function onStorage(event: StorageEvent) {
+      if (event.key === storageKey) restore();
+    }
+    restore();
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [storageKey]);
+  const [lastHidden, setLastHidden] = useState<string | null>(null);
+  function saveDismissals(next: string[]) {
+    setDismissed(next);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+    } catch {
+      // Keep dismissals in memory when storage is disabled.
+    }
+  }
+  const chequeAlerts = feed.filter((a) => !dismissed.includes(a.id));
+  const alerts = pages.filter(
+    (item) =>
+      item.badgeKey &&
+      badges[item.badgeKey] > 0 &&
+      !dismissed.includes(item.href + ":" + badges[item.badgeKey]),
+  );
+  const alertCount = alerts.length + chequeAlerts.length;
+  const visibleOrders = alerts.some((item) => item.badgeKey === "onlineOrders")
+    ? onlineOrders
+    : 0;
+  const results = pages.filter((item) =>
+    [item.label, item.group, item.href]
+      .join(" ")
+      .toLowerCase()
+      .includes(term.trim().toLowerCase()),
+  );
 
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
@@ -69,7 +123,7 @@ export function WorkspaceTools({ navigation, counts, name }: Props) {
         event.preventDefault();
         if (!document.querySelector('[role="dialog"],[role="alertdialog"]')) {
           setTerm("");
-          setPanel("search");
+          openPanel("search");
         }
       }
     }
@@ -98,7 +152,7 @@ export function WorkspaceTools({ navigation, counts, name }: Props) {
           className="size-9 px-0 text-muted-foreground lg:w-52 lg:justify-start lg:border lg:bg-background lg:px-3"
           onClick={() => {
             setTerm("");
-            setPanel("search");
+            openPanel("search");
           }}
         >
           <Search />
@@ -126,7 +180,7 @@ export function WorkspaceTools({ navigation, counts, name }: Props) {
           <Moon className="dark:hidden" />
           <Sun className="hidden dark:block" />
         </Button>
-        {pages.some((item) => item.badgeKey) && (
+        {(canViewCheques || pages.some((item) => item.badgeKey)) && (
           <Button
             variant="ghost"
             size="icon-sm"
@@ -134,24 +188,24 @@ export function WorkspaceTools({ navigation, counts, name }: Props) {
             aria-label={
               t.common.alerts +
               " (" +
-              alerts.length +
+              alertCount +
               ")" +
-              (onlineOrders
+              (visibleOrders
                 ? " · " +
                   translator(locale)("pendingOnline") +
                   " " +
-                  onlineOrders
+                  visibleOrders
                 : "")
             }
-            onClick={() => setPanel("alerts")}
+            onClick={() => openPanel("alerts")}
           >
             <Bell />
-            {onlineOrders ? (
+            {visibleOrders ? (
               <span className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white ring-2 ring-card">
-                {onlineOrders.toLocaleString(locale)}
+                {visibleOrders.toLocaleString(locale)}
               </span>
             ) : (
-              !!alerts.length && (
+              !!alertCount && (
                 <span className="absolute end-2 top-2 size-2 rounded-full bg-destructive ring-2 ring-card" />
               )
             )}
@@ -162,16 +216,71 @@ export function WorkspaceTools({ navigation, counts, name }: Props) {
         </div>
       </div>
       <Dialog
-        open={!!panel}
+        open={isOpen}
         onOpenChange={(open) => {
-          if (!open) setPanel(null);
+          if (!open) {
+            setOpen(false);
+            setLastHidden(null);
+          }
         }}
       >
-        <DialogContent className="sm:max-w-lg">
-          <DialogTitle>
-            {panel === "alerts" ? t.common.alerts : t.common.findPage}
-          </DialogTitle>
-          {panel === "search" && (
+        {panel === "alerts" ? (
+          <DialogContent className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden rounded-3xl p-0 shadow-2xl sm:max-w-md [&_[data-slot=dialog-close]]:top-4 [&_[data-slot=dialog-close]]:end-4">
+            <DialogTitle className="flex items-center gap-2.5 border-b px-5 py-5 pe-14 text-lg font-semibold">
+              <Bell className="size-5" />
+              {t.common.alerts}
+              <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold tabular-nums text-primary-foreground">
+                {alertCount.toLocaleString(locale)}
+              </span>
+            </DialogTitle>
+            <AlertList
+              locale={locale}
+              dismissLabel={chequeLabels.dismissAlert}
+              summary={alerts.flatMap((item) =>
+                item.badgeKey
+                  ? [
+                      {
+                        id: item.href + ":" + badges[item.badgeKey],
+                        category: item.badgeKey,
+                        href:
+                          item.badgeKey === "onlineOrders"
+                            ? pendingOrdersUrl
+                            : item.href,
+                        icon: item.icon,
+                        count: badges[item.badgeKey],
+                      },
+                    ]
+                  : [],
+              )}
+              cheques={chequeAlerts.map((a) => ({
+                category: "cheque",
+                href: "/dashboard/cheques/" + a.chequeId,
+                ...a,
+                title: chequeLabels[a.kind],
+              }))}
+              onDismiss={(id) => {
+                saveDismissals([...dismissed, id]);
+                setLastHidden(id);
+              }}
+              onUndo={
+                lastHidden && dismissed.includes(lastHidden)
+                  ? () => {
+                      saveDismissals(
+                        dismissed.filter((id) => id !== lastHidden),
+                      );
+                      setLastHidden(null);
+                    }
+                  : undefined
+              }
+              onOpen={() => {
+                setOpen(false);
+                setLastHidden(null);
+              }}
+            />
+          </DialogContent>
+        ) : (
+          <DialogContent className="sm:max-w-lg">
+            <DialogTitle>{t.common.findPage}</DialogTitle>
             <Input
               type="search"
               autoFocus
@@ -190,37 +299,30 @@ export function WorkspaceTools({ navigation, counts, name }: Props) {
                 }
               }}
             />
-          )}
-          <div className="max-h-[55dvh] overflow-y-auto">
-            {!results.length && (
-              <p className="p-5 text-center text-muted-foreground">
-                {t.common.noResults}
-              </p>
-            )}
-            {results.map((item) => (
-              <Link
-                key={item.href}
-                href={
-                  panel === "alerts" && item.badgeKey === "onlineOrders"
-                    ? pendingOrdersUrl
-                    : item.href
-                }
-                onClick={() => setPanel(null)}
-                className="flex items-center gap-3 rounded-lg p-3 hover:bg-muted focus-visible:bg-accent"
-              >
-                <item.icon className="size-4 shrink-0 text-muted-foreground" />
-                {panel === "alerts" && item.badgeKey === "onlineOrders"
-                  ? translator(locale)("pendingOnline")
-                  : item.label}
-                <span className="ms-auto text-xs text-muted-foreground">
-                  {panel === "alerts" && item.badgeKey
-                    ? badges[item.badgeKey]
-                    : item.group}
-                </span>
-              </Link>
-            ))}
-          </div>
-        </DialogContent>
+
+            <div className="max-h-[55dvh] overflow-y-auto">
+              {!results.length && (
+                <p className="p-5 text-center text-muted-foreground">
+                  {t.common.noResults}
+                </p>
+              )}
+              {results.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setOpen(false)}
+                  className="flex items-center gap-3 rounded-lg p-3 hover:bg-muted focus-visible:bg-accent"
+                >
+                  <item.icon className="size-4 shrink-0 text-muted-foreground" />
+                  {item.label}
+                  <span className="ms-auto text-xs text-muted-foreground">
+                    {item.group}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </DialogContent>
+        )}
       </Dialog>
     </>
   );

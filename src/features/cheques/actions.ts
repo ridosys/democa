@@ -127,7 +127,7 @@ export async function save(form: FormData) {
         const reverse = c.status === "CLEARED";
         if (!moves[c.status].includes(status) || (reverse && !user.reverse))
           throw Error();
-        const reason = field.parse(raw.reason);
+        const reason = z.string().trim().max(160).parse(raw.reason ?? "");
         const now = new Date();
         await tx.cheque.update({
           where,
@@ -140,7 +140,7 @@ export async function save(form: FormData) {
               : status === "CLEARED"
                 ? { cleared: now }
                 : status === "BOUNCED"
-                  ? { rejection: reason, rejected: now }
+                  ? { rejection: reason || null, rejected: now }
                   : {}),
             events: {
               create: { ...event, previous: c.status, status, reason },

@@ -8,7 +8,7 @@ import {
   type ScanResult,
 } from "./ocr-form";
 import Image from "next/image";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Decimal } from "@prisma/client-runtime-utils";
 import { toast } from "sonner";
@@ -45,6 +45,7 @@ export function Print() {
 }
 function useSave() {
   const ask = useConfirmation();
+  const submitting = useRef(false);
   const router = useRouter(),
     { locale } = useLocale(),
     t = labels(locale);
@@ -53,28 +54,36 @@ function useSave() {
     busy,
     t,
     submit: async (form: FormData, action = t.save) => {
-      if (
-        !(await ask({
-          title: t.title + " · " + action,
-          description: t.confirm,
-        }))
-      )
+      if (busy || submitting.current) return;
+      submitting.current = true;
+      const confirmed = await ask({
+        title: t.title + " · " + action,
+        description: t.confirm,
+      });
+      if (!confirmed) {
+        submitting.current = false;
         return;
+      }
       start(async () => {
+        let result;
         try {
-          const result = await save(form);
-          if (result === "imageInvalid" || result === "imageFailed") {
-            toast.error(t[result]);
-            return;
-          }
-          if (result === true) {
-            if (form.get("op") === "create")
-              router.push("/dashboard/cheques?q=" + form.get("reference"));
-            else window.location.reload();
-            return;
-          }
-        } catch {}
-        toast.error(t.error);
+          result = await save(form);
+        } catch {
+          // An interrupted response can arrive after the transaction committed.
+          toast.warning(t.unconfirmed);
+          router.refresh();
+          return;
+        } finally {
+          submitting.current = false;
+        }
+        if (result !== true) {
+          toast.error(result === "imageInvalid" || result === "imageFailed" ? t[result] : t.error);
+          return;
+        }
+        // The server action already revalidates the dashboard layout.
+        window.dispatchEvent(new Event("cheques:changed"));
+        if (form.get("op") === "create")
+          router.push("/dashboard/cheques?q=" + encodeURIComponent(String(form.get("reference") ?? "")));
       });
     },
   };
@@ -108,12 +117,16 @@ export function Actions({
       <input type="hidden" name="version" value={version} />
       <Input
         name="reason"
-        required
         maxLength={160}
-        placeholder={t.reason}
+        placeholder={`${t.reason} (${t.optional})`}
         aria-label={t.reason}
       />
-      <Input name="notes" placeholder={t.notes} aria-label={t.notes} />
+      <Input
+        name="notes"
+        maxLength={2000}
+        placeholder={`${t.notes} (${t.optional})`}
+        aria-label={t.notes}
+      />
       {moves[status].map((s) => (
         <Button
           disabled={busy}
@@ -151,6 +164,7 @@ export function ImageForm({
   const { locale } = useLocale(),
     t = labels(locale);
   const [busy, start] = useTransition();
+  const router = useRouter();
   const [preview, setPreview] = useState("");
   useEffect(() => {
     if (preview) return () => URL.revokeObjectURL(preview);
@@ -161,7 +175,8 @@ export function ImageForm({
       onSubmit={(e) => {
         e.preventDefault();
         if (!id && !scan) return;
-        const data = new FormData(e.currentTarget);
+        const form = e.currentTarget;
+        const data = new FormData(form);
         onScanning?.(true);
         start(async () => {
           try {
@@ -189,7 +204,11 @@ export function ImageForm({
               return;
             }
             if (scan) scan(await result.json());
-            else window.location.reload();
+            else {
+              form.reset();
+              setPreview("");
+              router.refresh();
+            }
           } catch {
             toast.error(scan ? t.scanFailed : t.imageFailed);
           } finally {

@@ -212,14 +212,13 @@ export default async function Details({
               timeZone: "Africa/Casablanca",
             })}
             <p>
-              {e.previous === e.status
+              {[e.previous === e.status
                 ? e.reason === "DEADLINE"
                   ? t.deadlineChange
                   : t.EDIT
                 : !e.previous
                   ? t.CREATE
-                  : e.reason}{" "}
-              · {e.notes}
+                  : e.reason, e.notes].filter(Boolean).join(" · ")}
             </p>
           </li>
         ))}

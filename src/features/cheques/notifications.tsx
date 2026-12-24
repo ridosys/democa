@@ -1,33 +1,68 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale } from "@/i18n/locale-provider";
 import { toast } from "sonner";
 import { labels, type Key } from "./labels";
 
-export function ChequeNotifications({ adminId }: { adminId: string }) {
+export type ChequeAlert = {
+  id: string;
+  kind: Key;
+  chequeId: string;
+  target: string;
+  remaining: number | null;
+  cheque: {
+    reference: string;
+    number: string;
+    party: string;
+    amount: string;
+    currency: string;
+  };
+};
+
+export function useChequeAlerts(
+  adminId: string,
+  enabled: boolean,
+  panelOpen: boolean,
+) {
+  const [feed, setFeed] = useState<ChequeAlert[]>([]);
   const { locale } = useLocale(),
     router = useRouter();
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController(),
-      key = "cheques:seen:" + adminId,
+      key = "cheques:seenIds:" + adminId,
       t = labels(locale);
+    let latest = 0;
     async function check() {
       if (document.hidden) return;
+      const request = ++latest;
       try {
         const response = await fetch("/api/cheques/alerts", {
           cache: "no-store",
           signal: controller.signal,
         });
-        if (!response.ok) return;
-        const alerts: { id: string; kind: Key; chequeId: string }[] =
-          await response.json();
-        if (!alerts.length || controller.signal.aborted) return;
-        const seen = localStorage.getItem(key);
-        const index = alerts.findIndex((a) => a.id === seen);
-        if (index === 0) return;
-        const fresh = index === -1 ? alerts : alerts.slice(0, index);
-        localStorage.setItem(key, fresh[0].id);
+        if (request !== latest || controller.signal.aborted) return;
+        if (!response.ok) {
+          if (response.status === 403 || response.status === 401) setFeed([]);
+          return;
+        }
+        const alerts: ChequeAlert[] = await response.json();
+        if (request !== latest || controller.signal.aborted) return;
+        setFeed(alerts);
+        const seen = new Set<string>(
+          JSON.parse(localStorage.getItem(key) ?? "[]"),
+        );
+        const hidden = new Set<string>(
+          JSON.parse(
+            localStorage.getItem("alerts:dismissed:" + adminId) ?? "[]",
+          ),
+        );
+        const fresh = alerts.filter(
+          (a) => !seen.has(a.id) && !hidden.has(a.id),
+        );
+        localStorage.setItem(key, JSON.stringify(alerts.map((a) => a.id)));
+        if (!fresh.length || panelOpen) return;
         toast(t.title, {
           description: Array.from(new Set(fresh.map((a) => t[a.kind]))).join(
             " · ",
@@ -46,11 +81,13 @@ export function ChequeNotifications({ adminId }: { adminId: string }) {
       }
     }
     void check();
+    window.addEventListener("cheques:changed", check);
     const timer = setInterval(check, 120000);
     return () => {
+      window.removeEventListener("cheques:changed", check);
       controller.abort();
       clearInterval(timer);
     };
-  }, [adminId, locale, router]);
-  return null;
+  }, [adminId, enabled, locale, router, panelOpen]);
+  return enabled ? feed : [];
 }

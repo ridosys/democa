@@ -142,7 +142,7 @@ test(
       String((await db.invoice.findUnique({ where: { id: a.id } })).paidAmount);
     assert.equal(await paid(), "3000");
     assert.equal(await move("CLEARED", 0), false);
-    assert.equal(await move("DEPOSITED", 0), true);
+    assert.equal(await send({ op: "DEPOSITED", id: c.id, version: 0 }), true);
     await assert.rejects(
       db.invoice.update({ where: { id: a.id }, data: { paidAmount: 3100 } }),
     );
