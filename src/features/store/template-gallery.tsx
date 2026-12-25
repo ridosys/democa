@@ -326,7 +326,7 @@ export function TemplateGallery({
                           <button
                             className="rounded bg-primary p-2 text-primary-foreground"
                             onClick={() => {
-                              replace(false);
+                              replace(id === "grocery");
                               preview(id);
                             }}
                           >

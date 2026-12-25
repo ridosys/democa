@@ -336,3 +336,190 @@ test("heroes with side cards stay aligned with the catalog in both directions", 
     }
   }
 });
+
+test("grocery template uses catalog discounts and falls back to unfeatured items", () => {
+  const c = config.parse({ ...initial("Market"), ...theme("grocery") });
+  const render = (items, l) =>
+    renderToStaticMarkup(createElement(Shop, { c, l, items, best: [], page: "/" }));
+  const html = render([item], "ar");
+  assert.match(html, /مقاضيك اليومية/);
+  assert.match(html, /grocery\.webp/);
+  assert.match(html, /class="grocery-offer"/);
+  assert.match(html, /data-kind="featured".*\/products\/p/s);
+  const pick = render([{ ...item, compare: 0 }], "fr");
+  assert.match(pick, /Notre sélection/);
+  assert.doesNotMatch(pick, /Offre spéciale/);
+  assert.match(pick, /Vos courses/);
+  assert.doesNotMatch(render([{ ...item, available: false }], "fr"), /class="grocery-offer"/);
+});
+
+test("built-in pages can be edited, removed from public links, and restored", () => {
+  const { pageAvailable, pagePaths, storefrontPages } = load("../src/features/store/page-settings.ts");
+  const { blank, builtInPages } = load("../src/features/store/config.ts");
+  const legacy = initial("Merchant");
+  delete legacy.deletedPages;
+  const c = config.parse(legacy);
+  const render = (page) => renderToStaticMarkup(createElement(Shop, {
+    c: storefrontPages(c), l: "en", items: [], best: [], page,
+  }));
+  c.email = "help@example.com";
+  assert.deepEqual(pagePaths(c), ["/about", "/contact", "/faq"]);
+  for (const slug of builtInPages) {
+    const href = "/" + slug;
+    const alias = "/pages/" + slug;
+    const title = { ...blank(), en: "Updated " + slug };
+    c.pages.push({ slug, title, body: { ...blank(), en: "Edited content " + slug }, seo: blank() });
+    assert.ok(render(href).includes("Edited content " + slug));
+    assert.ok(render(href).includes("<h1>Updated " + slug + "</h1>"));
+    assert.ok(render("/").includes('href="' + href + '"'));
+    const entry = { href: href + "?from=menu", label: title, parent: "", column: "" };
+    c.navigation = [entry];
+    c.footer = [{ ...entry, href: alias + "#intro" }];
+    c.sections[0].slides[0].href = href;
+    c.deletedPages = [slug];
+    assert.equal(pageAvailable(c, href), false);
+    assert.equal(pageAvailable(c, alias), false);
+    assert.ok(!pagePaths(c).includes(href));
+    const visible = storefrontPages(c);
+    assert.equal(visible.navigation.length, 0);
+    assert.equal(visible.footer.length, 0);
+    assert.equal(visible.sections[0].slides[0].href, "");
+    assert.ok(!visible.pages.some(p => p.slug === slug));
+    assert.ok(!render("/").includes('href="' + href + '"'));
+    assert.ok(render("/").includes('href="/products"'));
+    c.deletedPages = [];
+    assert.equal(pageAvailable(c, href), true);
+    assert.equal(storefrontPages(c).navigation[0].href, entry.href);
+    assert.ok(render(href).includes("Edited content " + slug));
+    c.navigation = [];
+    c.footer = [];
+  }
+});
+
+test("custom page slugs cannot replace built-ins and deleted custom links disappear", () => {
+  const { blank } = load("../src/features/store/config.ts");
+  const { pageAvailable, storefrontPages } = load("../src/features/store/page-settings.ts");
+  const c = initial("Market");
+  const custom = { custom: true, slug: "about", title: blank(), body: blank(), seo: blank() };
+  assert.equal(config.safeParse({ ...c, pages: [custom] }).success, false);
+  custom.slug = "about-us";
+  c.pages = [custom];
+  c.navigation = [{ href: "/pages/about-us", label: blank(), parent: "", column: "" }];
+  assert.equal(pageAvailable(config.parse(c), "/pages/about-us"), true);
+  c.pages = [];
+  assert.equal(pageAvailable(c, "/pages/about-us"), false);
+  assert.deepEqual(storefrontPages(c).navigation, []);
+  assert.equal(pageAvailable(c, "/about"), true);
+});
+
+test("grocery campaigns respect activation, scheduling, and supported checkout methods", () => {
+  const c = config.parse({ ...initial("Market"), ...theme("grocery") });
+  const hero = c.sections[0];
+  assert.equal(hero.autoplay, true);
+  assert.equal(hero.duration, 6);
+  const render = () => renderToStaticMarkup(createElement(Shop, {
+    c, l: "en", items: [item], best: [], page: "/",
+  }));
+  assert.match(render(), /data-panorama="true"/);
+  assert.match(render(), /market\.webp/);
+  hero.slides[0].enabled = false;
+  hero.slides[2].starts = "2099-01-01T00:00:00.000Z";
+  c.methods.cod.enabled = false;
+  c.delivery = false;
+  const html = render();
+  assert.match(html, /grains\.webp/);
+  assert.doesNotMatch(html, /market\.webp|Cash on delivery|Fast delivery/);
+  hero.slides[1].enabled = false;
+  assert.doesNotMatch(render(), /class="campaign /);
+});
+
+test("grocery footer uses available links and the current year", () => {
+  const c = config.parse({ ...initial("Market"), ...theme("grocery") });
+  const render = () => renderToStaticMarkup(createElement(Shop, {
+    c, l: "en", items: [], best: [], page: "/",
+  })).split("<footer")[1];
+  assert.match(render(), new RegExp("© " + new Date().getFullYear() + " Market"));
+  assert.match(render(), /Quick links/);
+  assert.doesNotMatch(render(), /Legal information/);
+  assert.match(render(), /href="\/contact"/);
+  c.pages.push({ slug:"terms", title: { en:"Terms", fr:"", ar:"" }, body:c.description, seo:c.description });
+  assert.match(render(), /href="\/pages\/terms"/);
+  c.footerLayout.showBottomLinks = false;
+  assert.doesNotMatch(render(), /Quick links|Legal information/);
+});
+
+test("old grocery drafts replace only the untouched generic hero", () => {
+  const { applyTemplate, slide } = load("../src/features/store/config.ts");
+  const prior = initial("Market");
+  prior.colors.primary = "#234567";
+  const full = applyTemplate(prior, "grocery", true);
+  assert.equal(full.colors.primary, prior.colors.primary);
+  assert.equal(full.colors.button, prior.colors.primary);
+  const hero = block("hero");
+  hero.slides = [{...slide(), height:430}];
+  const draft = {...full, sections:[hero, block("collection")]};
+  const migrated = config.parse(draft);
+  assert.deepEqual(migrated.sections.map(s => s.kind), ["carousel", "benefits", "collection"]);
+  hero.slides[0].title.en = "Merchant campaign";
+  assert.equal(config.parse(draft).sections[0].slides[0].title.en, "Merchant campaign");
+  hero.visible = false;
+  assert.equal(config.parse(draft).sections[0].visible, false);
+});
+
+test("grocery footer renders configured app links and hides the banner on request", () => {
+  const c = config.parse({ ...initial("Market"), ...theme("grocery") });
+  const render = () => renderToStaticMarkup(createElement(Shop, {
+    c, l: "ar", items: [], best: [], page: "/contact",
+  })).split("<footer")[1];
+  assert.match(render(), /footer-wave/);
+  assert.doesNotMatch(render(), /Google Play|App Store/);
+  c.groceryFooter.googlePlayUrl = "https://play.google.com/store/apps/details?id=example";
+  c.groceryFooter.appStoreUrl = "https://apps.apple.com/app/id1234";
+  assert.match(render(), /Google Play/);
+  assert.match(render(), /App Store/);
+  c.groceryFooter.showBanner = false;
+  assert.doesNotMatch(render(), /footer-wave|footer-badges/);
+  assert.match(render(), /footer-language/);
+});
+
+test("grocery contact page uses configured channels and localized form controls", () => {
+  const c = config.parse({...initial("Shop"), ...theme("grocery")});
+  const render = (l) => renderToStaticMarkup(createElement(Shop, {
+    c, l, items: [], best: [], page: "/contact",
+  })).split("<main")[1].split("</main>")[0];
+  assert.match(render("ar"), /<form/);
+  c.email = "contact@example.com";
+  assert.match(render("en"), /Send us a message/);
+  c.whatsapp = "+212600000001";
+  const html = render("ar");
+  assert.match(html, /أرسل لنا رسالة/);
+  assert.match(html, /href="https:\/\/wa.me\/212600000001"/);
+  assert.match(html, /name="subject" required/);
+  assert.match(html, /maxLength="1000"/i);
+  assert.match(render("fr"), /Envoyez-nous un message/);
+  c.pages.push({slug:"contact",title:{en:"Reach us"},body:{en:"Store help"},seo:{}});
+  assert.match(render("en"), /<h1>Reach us<\/h1><p>Store help<\/p>/);
+});
+
+test("header defaults, custom links, and deliberately empty menus survive saving", () => {
+  const { storefrontPages } = load("../src/features/store/page-settings.ts");
+  const c = { ...initial("Demo"), ...theme("grocery") };
+  c.flags.categories = false;
+  function menu() {
+    const html = renderToStaticMarkup(createElement(Shop, {
+      c: storefrontPages(config.parse(c)), l: "en", items: [item], best: [], page: "/",
+    }));
+    return html.match(/<header[^>]*>[\s\S]*?<nav[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? "";
+  }
+  assert.match(menu(), /href="\/products"/);
+  c.navigation = [{ label: { en: "My link" }, href: "/contact", parent: "", column: "" }];
+  assert.match(menu(), /My link/);
+  assert.doesNotMatch(menu(), /href="\/products"/);
+  c.customNavigation = true;
+  c.deletedPages = ["contact"];
+  assert.equal(menu(), "");
+  c.navigation = [];
+  assert.equal(menu(), "");
+  c.customNavigation = false;
+  assert.match(menu(), /href="\/products"/);
+});

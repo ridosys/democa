@@ -20,12 +20,16 @@ import { useLocale } from "@/i18n/locale-provider";
 import {
   applyBrandPreset,
   contactPreview,
+  isBuiltInPage,
   config,
   initial,
   theme,
   type Config,
   type Tab,
 } from "./config";
+import { HeaderLinks } from "./header-links";
+import { BuiltInPages } from "./built-in-pages";
+import { pageAvailable, pagePaths, storefrontPages } from "./page-settings";
 import { BrandPresets } from "./brand-presets";
 import { CheckoutFieldSettings } from "./checkout-field-settings";
 import { Fields } from "./fields";
@@ -39,6 +43,7 @@ const groups: Partial<Record<Tab, (keyof Config | "identity")[]>> = {
   appearance: [
     "logo",
     "colors",
+    "navigation",
     "identity",
     "style",
     "sizes",
@@ -49,9 +54,12 @@ const groups: Partial<Record<Tab, (keyof Config | "identity")[]>> = {
   navigation: [
     "navigation",
     "footerLayout",
+    "groceryFooter",
     "footer",
     "social",
     "footerLogo",
+    "mapUrl",
+    "aboutImage",
     "phone",
     "whatsapp",
     "email",
@@ -177,6 +185,8 @@ export function Editor({
   }
   const defaults = { ...initial(), ...theme(c.template) };
   const valid = config.safeParse(c);
+  const previewPage = pageAvailable(c, page) ? page : "/";
+  const paths = pagePaths(c);
   return (
     <div className="@container space-y-4">
       <datalist id="store-links">
@@ -184,10 +194,11 @@ export function Editor({
           new Set([
             "/",
             "/products",
+            "/products?sale=1",
+            "/brands",
             "/categories",
-            "/about",
-            "/contact",
-            "/faq",
+            "/account",
+            ...paths,
             "/track-order",
             "/wishlist",
             "/cart",
@@ -196,8 +207,7 @@ export function Editor({
               "/categories/" + p.categorySlug,
               ...(p.brandSlug ? ["/brands/" + p.brandSlug] : []),
             ]),
-            ...c.pages.map((p) => "/pages/" + p.slug),
-            ...c.navigation.map((n) => n.href).filter(Boolean),
+            ...c.navigation.map((n) => n.href).filter(href => href && pageAvailable(c, href)),
           ]),
         ).map((h) => (
           <option value={h} key={h} />
@@ -212,6 +222,8 @@ export function Editor({
           <Button
             variant="ghost"
             size="icon-sm"
+            focusableWhenDisabled
+            className="aria-disabled:opacity-50 aria-disabled:cursor-default"
             title={t("undo")}
             disabled={!index}
             onClick={() => move(index - 1)}
@@ -220,6 +232,8 @@ export function Editor({
           </Button>
           <Button
             variant="ghost"
+            focusableWhenDisabled
+            className="aria-disabled:opacity-50 aria-disabled:cursor-default"
             title={t("redo")}
             size="icon-sm"
             disabled={index === stack.length - 1}
@@ -230,6 +244,8 @@ export function Editor({
           <Button
             size="sm"
             variant="outline"
+            focusableWhenDisabled
+            className="aria-disabled:opacity-50 aria-disabled:cursor-default"
             disabled={!dirty || busy}
             onClick={() => update(base)}
           >
@@ -359,7 +375,35 @@ export function Editor({
             </>
           )}
           {groups[tab]?.map((key, i) => {
+            if (key === "groceryFooter" && c.template !== "grocery") return null;
             if (key === "tier" && !priceAccess) return null;
+            if (key === "navigation") {
+              return <HeaderLinks key={key} c={c} lang={lang} update={update} />;
+            }
+            if (key === "pages") {
+              const builtIns = c.pages.filter(p => !p.custom && isBuiltInPage(p.slug));
+              const custom = c.pages.filter(p => !builtIns.includes(p));
+              const reserved = custom.some(p => isBuiltInPage(p.slug.trim()));
+              return (
+                <div key={key} className="space-y-4">
+                  <BuiltInPages c={c} language={lang} query={query} update={update} preview={go} />
+                  <h3 className="border-t pt-3 text-sm font-bold">{t("customPages")}</h3>
+                  <Fields
+                    data={{ pages: custom.map(({ slug, title, body, seo }) => ({ slug, title, body, seo })) }}
+                    hideOuter
+                    language={lang}
+                    query={query}
+                    change={({ pages }) => update({
+                      pages: [
+                        ...builtIns,
+                        ...(pages as Config["pages"]).map(p => ({ ...p, custom: true as const })),
+                      ],
+                    })}
+                  />
+                  {reserved && <p role="alert" className="text-xs text-destructive">{t("reservedPage")}</p>}
+                </div>
+              );
+            }
             if (key === "hiddenFields") {
               return <CheckoutFieldSettings key={key} config={c} query={query} change={update} />;
             }
@@ -477,20 +521,19 @@ export function Editor({
             <select
               className="max-w-36 rounded border bg-card p-1"
               aria-label={t("preview")}
-              value={page}
+              value={previewPage}
               onChange={(e) => go(e.target.value)}
             >
               {[
                 "/",
                 "/products",
+            "/products?sale=1",
+            "/brands",
                 "/cart",
                 "/checkout",
-                "/about",
-                "/contact",
-                "/faq",
+                ...paths,
                 ...products.slice(0, 12).map((p) => "/products/" + p.slug),
-                ...c.pages.map((p) => "/pages/" + p.slug),
-              ].map((p, i) => (
+                  ].map((p, i) => (
                 <option key={i} value={p}>
                   {p === "/" ? t("homepage") : p}
                 </option>
@@ -522,11 +565,11 @@ export function Editor({
           >
             <div className="mx-auto" style={{ width: frame, zoom: scale }}>
               <Shop
-                c={valid.success ? valid.data : contactPreview(c, base)}
+                c={storefrontPages(valid.success ? valid.data : contactPreview(c, base))}
                 l={lang}
                 items={products}
                 best={best}
-                page={page}
+                page={previewPage}
                 preview={go}
               />
             </div>

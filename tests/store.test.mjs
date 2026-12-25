@@ -67,6 +67,9 @@ test(
           "utf8",
         ),
       );
+      for (const migration of ["20261225120000_couriers", "20261225140000_staff_delivery", "20261225160000_store_accounts", "20261225170000_store_messages"]) {
+        await pg.query(readFileSync("prisma/migrations/" + migration + "/migration.sql", "utf8"));
+      }
     } finally {
       await pg.end();
     }

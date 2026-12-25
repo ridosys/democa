@@ -217,7 +217,7 @@ async function priceItems(
   };
 }
 
-export async function place(input: unknown, accepted?: string) {
+export async function place(input: unknown, accepted?: string, session?: string | null) {
   const data = checkout.parse(input),
     phone = buyerPhone(data.phone),
     buyer = hash(phone);
@@ -293,6 +293,9 @@ export async function place(input: unknown, accepted?: string) {
         },
       }));
     const orderNumber = await generateDocumentNumber("ORDER", tx);
+    const account = session && c.flags.account ? await tx.storeAccount.findUnique({
+      where: { sessionHash: session, expires: { gt: now } }, select: { id: true },
+    }) : null;
     const order = await tx.order.create({
       data: {
         orderNumber,
@@ -309,6 +312,7 @@ export async function place(input: unknown, accepted?: string) {
             buyer,
             requestId: data.requestId,
             tokenHash: hash(token),
+            ...(account && { purchase: { create: { accountId: account.id } } }),
             fingerprint,
             shipping,
             discount,

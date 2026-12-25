@@ -1,3 +1,5 @@
+import { MessageInbox } from "./message-inbox";
+import { messageStates } from "./contact-message";
 import { StoreRevenueChart } from "./revenue-chart";
 import { allowed, storeAccess } from "./store-access";
 import { CourierList, Assignment } from "./couriers";
@@ -45,6 +47,7 @@ type Props = {
     page?: string;
     coupon?: string;
     pending?: string;
+    status?: string;
   }>;
 };
 // Use the order reference in browser history when searching by private receipt.
@@ -130,6 +133,23 @@ export default async function StoreDashboard({ params, searchParams }: Props) {
     );
   }
   async function content(tab: Tab) {
+    if (tab === "inbox") {
+      const status = messageStates.find(x => x === paramsQuery.status);
+      const contains = {contains:q,mode:"insensitive" as const};
+      const where: Prisma.StoreMessageWhereInput = q ? {
+        OR: [{name:contains},{phone:{contains:q.replace(/[\s-]/g,"") || q}},{email:contains},{message:contains}],
+      } : {};
+      const [rows,counts]=await Promise.all([
+        prisma.storeMessage.findMany({
+          where:{...where,status}, skip,take:30,orderBy:[{createdAt:"desc"},{id:"desc"}],
+          omit:{requestId:true},
+        }),
+        prisma.storeMessage.groupBy({ by:["status"],where,_count:true }),
+      ]);
+      return <MessageInbox key={JSON.stringify([q,status,page])} locale={locale} q={q} page={page} status={status}
+        counts={Object.fromEntries(counts.map(x=>[x.status,x._count]))}
+        rows={rows.map(x=>({...x,createdAt:x.createdAt.toISOString()}))} />;
+    }
     if (tab === "couriers") {
       const couriers = await prisma.courier.findMany({
         orderBy: { name: "asc" },

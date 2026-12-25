@@ -76,7 +76,7 @@ export const projection = {
           parent: { select: { slug: true } },
         },
       },
-      brand: { select: { slug: true, name: true } },
+      brand: { select: { slug: true, name: true, logoUrl: true } },
       images: {
         orderBy: { position: "asc" },
         select: { secureUrl: true },
@@ -113,6 +113,8 @@ export function project(row: Listing, c: Config, l: Locale) {
     description: local(v.description, l) || p.description || "",
     seo: local(v.seo, l),
     specs: local(v.specs, l),
+    packaging: local(v.packaging, l),
+    brandLogo: p.brand?.logoUrl?.startsWith("https://res.cloudinary.com/") ? p.brand.logoUrl : undefined,
     related: v.related,
     images: v.gallery.length ? v.gallery : p.images.map((x) => x.secureUrl),
     categoryImage: p.category.imageSecureUrl,

@@ -1,16 +1,24 @@
 "use client";
 import Link from "next/link";
-import { navigateDocument } from "@/hooks/activity";
+import { useStoreNavigate } from "./store-navigation";
 import { CircleCheck } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useTransition } from "@/hooks/use-activity";
 import type { Locale } from "@/i18n/config";
 import { translator } from "./labels";
-import { checkoutFieldState, optionalCheckoutFields, local, paymentKeys, type Config } from "./config";
+import {
+  checkoutFieldState,
+  optionalCheckoutFields,
+  local,
+  paymentKeys,
+  type Config,
+} from "./config";
+import type { Shopper } from "./shopper";
 import type { Cart } from "./shop";
 import { checkoutOrder, track } from "./public-actions";
 
 export function Checkout({
+  customer,
   cart,
   c,
   l,
@@ -18,6 +26,7 @@ export function Checkout({
   clear,
   coupon,
 }: {
+  customer?: Shopper;
   coupon: string;
   cart: Cart;
   c: Config;
@@ -32,6 +41,7 @@ export function Checkout({
   const [result, show] =
     useState<Awaited<ReturnType<typeof checkoutOrder>>>(null);
   const [previous, remember] = useState("");
+  const navigate = useStoreNavigate();
   const t = translator(l),
     methods = paymentKeys.filter(
       (k) =>
@@ -41,6 +51,8 @@ export function Checkout({
   const [chosenMethod, chooseMethod] = useState<(typeof paymentKeys)[number]>();
   const selectedMethod =
     chosenMethod && methods.includes(chosenMethod) ? chosenMethod : methods[0];
+  const [addressIndex, pickAddress] = useState(0);
+  const address = customer?.addresses[addressIndex];
   const snapshot = JSON.stringify(cart),
     quote = previous === snapshot ? result?.quote : undefined;
   return (
@@ -71,7 +83,7 @@ export function Checkout({
               sessionStorage.removeItem("web-attempt");
               sessionStorage.removeItem("store-coupon");
               clear();
-              navigateDocument("/order-confirmation");
+              navigate?.("/order-confirmation");
               return;
             }
             remember(snapshot);
@@ -94,10 +106,25 @@ export function Checkout({
           {c.delivery && <option value="delivery">{t("delivery")}</option>}
           {c.pickup && <option value="pickup">{t("pickup")}</option>}
         </select>
+        {!pickup && customer && customer.addresses.length > 0 && (
+          <select
+            aria-label={t("address")}
+            value={addressIndex}
+            onChange={(e) => pickAddress(Number(e.target.value))}
+          >
+            {customer.addresses.map((a, i) => (
+              <option key={i} value={i}>
+                {a.city} · {a.address}
+              </option>
+            ))}
+            <option value={-1}>+ {t("address")}</option>
+          </select>
+        )}
         {(["name", "phone", ...optionalCheckoutFields] as const).map((k) => {
-          const { visible, required } = k === "name" || k === "phone"
-            ? { visible: true, required: true }
-            : checkoutFieldState(c, k, pickup);
+          const { visible, required } =
+            k === "name" || k === "phone"
+              ? { visible: true, required: true }
+              : checkoutFieldState(c, k, pickup);
           if (!visible) return null;
           return (
             <label key={k} className="grid gap-1">
@@ -119,8 +146,22 @@ export function Checkout({
                   )[k]
                 }
                 dir={["email", "phone", "postal"].includes(k) ? "ltr" : "auto"}
-                key={k === "coupon" ? coupon : k}
-                defaultValue={k === "coupon" ? coupon : undefined}
+                key={
+                  k === "coupon"
+                    ? coupon
+                    : k === "city" || k === "address"
+                      ? k + addressIndex
+                      : k
+                }
+                defaultValue={
+                  k === "coupon"
+                    ? coupon
+                    : k === "city" || k === "address"
+                      ? address?.[k]
+                      : k === "name" || k === "email" || k === "phone"
+                        ? customer?.[k]
+                        : undefined
+                }
                 maxLength={180}
                 minLength={k === "name" ? 2 : undefined}
                 pattern={
@@ -167,8 +208,8 @@ export function Checkout({
               value={k}
               checked={selectedMethod === k}
               onChange={() => chooseMethod(k)}
-            /> {t(k)}{" "}
-            <small>{local(c.methods[k].instructions, l)}</small>
+            />{" "}
+            {t(k)} <small>{local(c.methods[k].instructions, l)}</small>
           </label>
         ))}
       </fieldset>
@@ -197,6 +238,7 @@ export function Checkout({
   );
 }
 export function Tracking({
+  initialCode = "",
   l,
   confirmation,
   contact,
@@ -205,6 +247,7 @@ export function Tracking({
   contact: boolean;
   preview: boolean;
   l: Locale;
+  initialCode?: string;
   confirmation: boolean;
 }) {
   const t = translator(l),
@@ -214,15 +257,15 @@ export function Tracking({
   useEffect(() => {
     const timer = setTimeout(() => {
       if (preview) return;
-      const saved = localStorage.getItem("web-receipt");
+      const saved = initialCode || localStorage.getItem("web-receipt");
       if (saved) {
         set(saved);
-        if (confirmation)
+        if (confirmation || initialCode)
           start(async () => show(await track(saved).catch(() => null)));
       }
     }, 0);
     return () => clearTimeout(timer);
-  }, [confirmation, preview, start]);
+  }, [confirmation, initialCode, preview, start]);
   return (
     <form
       className="panel stack tracking"

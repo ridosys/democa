@@ -9,6 +9,7 @@ import {
   House,
   Package,
   ShoppingCart,
+  Inbox,
   Bike,
   Menu,
   Truck,
@@ -27,6 +28,7 @@ const icons = [
   House,
   Package,
   ShoppingCart,
+  Inbox,
   Bike,
   Menu,
   Truck,
@@ -37,7 +39,13 @@ const icons = [
   Settings,
 ];
 
-export function StoreTabs({ labels }: { labels: Partial<Record<Tab, string>> }) {
+export function StoreTabs({
+  labels,
+  unread,
+}: {
+  labels: Partial<Record<Tab, string>>;
+  unread: number;
+}) {
   const pathname = usePathname();
   const tab = pathname.slice(path.length + 1).split("/")[0] || "overview";
   const bar = useRef<HTMLElement>(null);
@@ -50,14 +58,20 @@ export function StoreTabs({ labels }: { labels: Partial<Record<Tab, string>> }) 
     if (active) {
       const { left, right } = active.getBoundingClientRect();
       const bounds = nav.getBoundingClientRect();
-      nav.scrollBy(Math.min(0, left - bounds.left) || Math.max(0, right - bounds.right), 0);
+      nav.scrollBy(
+        Math.min(0, left - bounds.left) || Math.max(0, right - bounds.right),
+        0,
+      );
     }
     // Reveal the new section without moving a pinned tab bar.
     if (previous.current !== tab) {
       const content = nav.nextElementSibling;
       if (content) {
         const gap = parseFloat(getComputedStyle(nav).marginBottom) || 0;
-        const delta = content.getBoundingClientRect().top - nav.getBoundingClientRect().bottom - gap;
+        const delta =
+          content.getBoundingClientRect().top -
+          nav.getBoundingClientRect().bottom -
+          gap;
         if (delta < 0) window.scrollBy(0, delta);
       }
       previous.current = tab;
@@ -65,7 +79,10 @@ export function StoreTabs({ labels }: { labels: Partial<Record<Tab, string>> }) 
   }, [tab]);
 
   return (
-    <nav ref={bar} className="sticky top-[55px] z-[9] flex gap-3 bg-background print:hidden overflow-x-auto border-b [scrollbar-width:none]">
+    <nav
+      ref={bar}
+      className="sticky top-[55px] z-[9] flex gap-3 bg-background print:hidden overflow-x-auto border-b [scrollbar-width:none]"
+    >
       {tabs.map((x, i) => {
         if (!labels[x]) return null;
         const Icon = icons[i];
@@ -81,6 +98,11 @@ export function StoreTabs({ labels }: { labels: Partial<Record<Tab, string>> }) 
             <Icon size={16} />
             {labels[x]}
             {x === "orders" && <PendingOnlineBadge />}
+            {x === "inbox" && unread > 0 && (
+              <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">
+                {unread}
+              </span>
+            )}
           </Link>
         );
       })}

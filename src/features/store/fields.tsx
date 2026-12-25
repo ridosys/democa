@@ -21,6 +21,7 @@ import {
   block,
   choices,
   footerAlignments,
+  benefitIcons,
   layouts,
   arrangements,
   keys,
@@ -40,6 +41,7 @@ const media = [
   "favicon",
   "share",
   "footerLogo",
+  "aboutImage",
   "desktop",
   "mobile",
   "gallery",
@@ -56,11 +58,12 @@ const newLink = () => ({ label: blank(), href: "", column: "", parent: "" });
 const options: Record<string, readonly string[]> = {
   ...choices,
   footerAlignment: footerAlignments,
+  benefitIcon: benefitIcons,
   layout: layouts,
   arrangement: arrangements,
   vertical: ["start", "center", "end"],
   effect: ["fade", "slide", "none"],
-  kind: types.filter(kind => kind !== "newsletter"),
+  kind: types.filter((kind) => kind !== "newsletter"),
   align: ["start", "center", "end"],
   position: ["left", "center", "right", "top", "bottom"],
   fit: ["cover", "contain"],
@@ -157,7 +160,12 @@ export function Fields({
   group?: string;
   kind?: string;
   language?: "ar" | "en" | "fr";
-  products?: { id: string; title: string }[];
+  products?: {
+    id: string;
+    title: string;
+    category?: string;
+    categorySlug?: string;
+  }[];
 }) {
   const { locale } = useLocale(),
     t = translator(locale),
@@ -289,18 +297,20 @@ export function Fields({
                       k === "slides" && v.length === 1,
                     ],
                   ] as const
-                ).slice(0, ordering ? 2 : 4).map(([key, Icon, run, disabled]) => (
-                  <button
-                    type="button"
-                    key={key}
-                    title={t(key)}
-                    disabled={disabled}
-                    className="p-1 disabled:opacity-30"
-                    onClick={run}
-                  >
-                    <Icon size={14} />
-                  </button>
-                ))}
+                )
+                  .slice(0, ordering ? 2 : 4)
+                  .map(([key, Icon, run, disabled]) => (
+                    <button
+                      type="button"
+                      key={key}
+                      title={t(key)}
+                      disabled={disabled}
+                      className="p-1 disabled:opacity-30"
+                      onClick={run}
+                    >
+                      <Icon size={14} />
+                    </button>
+                  ))}
               </div>
               {k === "sections" &&
                 bannerKinds.some((kind) => kind === row.kind) &&
@@ -362,15 +372,16 @@ export function Fields({
           <button
             type="button"
             className="rounded border px-3 py-2 font-semibold text-primary"
-            hidden={ordering || (
-              k === "slides" &&
-              ![
-                ...bannerKinds,
-                "faq",
-                "testimonials",
-                "benefits",
-                "text",
-              ].includes(String(data.kind)))
+            hidden={
+              ordering ||
+              (k === "slides" &&
+                ![
+                  ...bannerKinds,
+                  "faq",
+                  "testimonials",
+                  "benefits",
+                  "text",
+                ].includes(String(data.kind)))
             }
             onClick={() => set([...v, (newRow[k] || newLink)()])}
           >
@@ -410,6 +421,33 @@ export function Fields({
       );
     }
     const value = String(v ?? "");
+    if (k === "categoryFilter") {
+      const categories = new Map(
+        products.map((p) => [p.categorySlug, p.category]),
+      );
+      return (
+        <select
+          aria-label={title}
+          value={value}
+          onChange={(e) => set(e.target.value)}
+          className="w-full rounded border bg-card p-2"
+        >
+          <option value="">{t("groceryAll")}</option>
+          {value && !categories.has(value) && (
+            <option value={value}>{value}</option>
+          )}
+          {Array.from(
+            categories,
+            ([id, name]) =>
+              id && (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ),
+          )}
+        </select>
+      );
+    }
     if (
       group === "colors" ||
       [
@@ -486,14 +524,28 @@ export function Fields({
   return (
     <div className="store-fields space-y-3 text-[13px]">
       {keys(data).map((k) => {
+        if (k === "benefitIcon" && kind !== "benefits") return null;
         if (group === "slides" && !bannerKinds.some((b) => b === kind)) {
           const relevant = ["title", "bg", "ink", "align"];
           if (["text", "faq", "benefits", "testimonials"].includes(kind || ""))
             relevant.push("description");
+          if (kind === "benefits") relevant.push("benefitIcon", "enabled");
           if (kind === "video") relevant.push("href", "desktop");
           if (!relevant.includes(k)) return null;
         }
         if (group === "sections") {
+          if (
+            k === "categoryFilter" &&
+            ![
+              "collection",
+              "featured",
+              "best",
+              "new",
+              "sale",
+              "viewed",
+            ].includes(String(data.kind))
+          )
+            return null;
           if (
             k === "items" &&
             data.kind !== "collection" &&

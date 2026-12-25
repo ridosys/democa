@@ -117,14 +117,17 @@ export const brandPresets = {
   luxuryBlack: palettes["Luxury Black"],
 };
 
-export function applyBrandPreset(store: Config, key: keyof typeof brandPresets) {
+export function applyBrandPreset(
+  store: Config,
+  key: keyof typeof brandPresets,
+) {
   const palette = colors(brandPresets[key]);
   const defaults = slide();
   return {
     colors: palette,
-    sections: store.sections.map(section => ({
+    sections: store.sections.map((section) => ({
       ...section,
-      slides: section.slides.map(banner => ({
+      slides: section.slides.map((banner) => ({
         ...banner,
         // Use the layout's automatic foreground and background again.
         bg: defaults.bg,
@@ -223,7 +226,7 @@ export const choices = {
   latinFont: ["Inter", ...fonts.slice(6)],
   logoAlign: ["start", "center", "end"],
   navPosition: ["inline", "below"],
-  card: ["modern", "minimal", "classic", "premium", "natural"],
+  card: ["modern", "minimal", "classic", "premium", "natural", "grocery"],
   aspect: ["4/3", "1/1", "3/4", "16/9"],
   hover: ["zoom", "lift", "none"],
   addStyle: ["full", "icon", "floating", "hover"],
@@ -297,7 +300,20 @@ export const arrangements = [
   "cards",
   "plain",
 ] as const;
+const date = z.string().datetime().or(z.literal(""));
+export const benefitIcons = [
+  "Auto",
+  "supportIcon",
+  "qualityIcon",
+  "paymentIcon",
+  "deliveryIcon",
+  "secureIcon",
+] as const;
 export const banner = z.object({
+  enabled: z.boolean().default(true),
+  starts: date.default(""),
+  ends: date.default(""),
+  benefitIcon: z.enum(benefitIcons).default("Auto"),
   title: multi,
   subtitle: multi,
   description: multi,
@@ -320,8 +336,8 @@ export const banner = z.object({
   ctaInk: color.default("#ffffff"),
   gradient: z.boolean().default(false),
   videoUrl: image.default(""),
-  desktop: image,
-  mobile: image,
+  desktop: image.or(z.enum(["/grocery.webp", "/market.webp", "/grains.webp"])),
+  mobile: image.or(z.literal("/grocery.webp")),
   bg: color,
   ink: color,
   overlay: color,
@@ -359,6 +375,7 @@ export function slide() {
   });
 }
 const sectionBase = z.object({
+  categoryFilter: z.string().max(180).default(""),
   arrangement: z.enum(arrangements).default("Auto"),
   spacing: z.number().min(0).max(120).default(0),
   effect: z.enum(["fade", "slide", "none"]).default("fade"),
@@ -377,6 +394,7 @@ export type Section = z.infer<typeof section>;
 export function block(kind: Section["kind"]): Section {
   return {
     kind,
+    categoryFilter: "",
     arrangement: "Auto",
     spacing: 0,
     effect: "fade",
@@ -397,7 +415,7 @@ export const link = z.object({
   parent: text,
   column: text,
 });
-const date = z.string().datetime().or(z.literal(""));
+
 export const amount = z.number().min(0).max(9999999).multipleOf(0.01);
 export const paymentKeys = ["cod", "bank", "pickup"] as const;
 const payment = z.object({ enabled: z.boolean(), instructions: multi });
@@ -414,13 +432,24 @@ export const checkoutFields = [
 export const optionalCheckoutFields = [...checkoutFields, "coupon"] as const;
 export type CheckoutField = (typeof optionalCheckoutFields)[number];
 
-export const footerAlignments = ["templateDefault", "start", "center", "end", "spread"] as const;
+export const footerAlignments = [
+  "templateDefault",
+  "start",
+  "center",
+  "end",
+  "spread",
+] as const;
 const footerColumns = [
-  "showBrands", "showIdentity", "showDescription", "showContact",
-  "showCategories", "showCustomLinks",
+  "showBrands",
+  "showIdentity",
+  "showDescription",
+  "showContact",
+  "showCategories",
+  "showCustomLinks",
 ] as const;
 const footerLayout = z.object({
-  footerOrder: z.array(z.enum(footerColumns))
+  footerOrder: z
+    .array(z.enum(footerColumns))
     .length(footerColumns.length)
     .refine((order) => new Set(order).size === footerColumns.length)
     .default([...footerColumns]),
@@ -439,9 +468,22 @@ const footerLayout = z.object({
   showCopyright: z.boolean().default(true),
 });
 
+export const builtInPages = ["about", "contact", "faq"] as const;
+export type BuiltInPage = (typeof builtInPages)[number];
+export function isBuiltInPage(slug: string): slug is BuiltInPage {
+  return builtInPages.some((key) => key === slug);
+}
+
 const schema = z.object({
   version: z.literal(1),
-  template: z.enum(["modern", "minimal", "classic", "premium", "natural"]),
+  template: z.enum([
+    "modern",
+    "minimal",
+    "classic",
+    "premium",
+    "natural",
+    "grocery",
+  ]),
   name: multi,
   short: multi,
   description: multi,
@@ -452,6 +494,14 @@ const schema = z.object({
   favicon: image,
   share: image,
   footerLogo: image,
+  groceryFooter: z.object({
+    showBanner: z.boolean().default(true),
+    googlePlayUrl: url.refine(v => !v || v.startsWith("https://play.google.com/")).default(""),
+    appStoreUrl: url.refine(v => !v || v.startsWith("https://apps.apple.com/")).default(""),
+    bannerMessage: multi.default(blank()),
+  }).prefault({}),
+  aboutImage: image.default(""),
+  mapUrl: url.refine((v) => !v || v.startsWith("https://")).default(""),
   colors: z.preprocess(
     (v) => {
       if (!v || typeof v !== "object") return v;
@@ -478,6 +528,7 @@ const schema = z.object({
   ),
   homepageVersion: z.literal(2).optional(),
   sections: z.array(section).max(40).default([]),
+  customNavigation: z.boolean().optional(),
   navigation: z.array(link).max(60),
   social: z.array(link).max(30),
   footer: z.array(link).max(60),
@@ -487,13 +538,33 @@ const schema = z.object({
     .max(20),
   phone: text,
   whatsapp: z.string().regex(/^\+?\d{0,18}$/),
-  email: z.string().trim().pipe(z.email().or(z.literal(""))),
+  email: z
+    .string()
+    .trim()
+    .pipe(z.email().or(z.literal(""))),
   address: multi,
   hours: multi,
   copyright: multi,
+  deletedPages: z
+    .array(z.enum(builtInPages))
+    .max(builtInPages.length)
+    .default([]),
   pages: z
-    .array(z.object({ slug, title: multi, body: multi, seo: multi }))
-    .max(80),
+    .array(
+      z
+        .object({
+          slug,
+          title: multi,
+          body: multi,
+          seo: multi,
+          custom: z.literal(true).optional(),
+        })
+        .refine((p) => !p.custom || !isBuiltInPage(p.slug), { path: ["slug"] }),
+    )
+    .max(80 + builtInPages.length)
+    .refine(
+      (pages) => pages.filter((p) => !isBuiltInPage(p.slug)).length <= 80,
+    ),
   seoTitle: multi,
   seoDescription: multi,
   maintenance: z.boolean(),
@@ -517,13 +588,41 @@ const schema = z.object({
     )
     .max(200),
   methods: z.object({ cod: payment, bank: payment, pickup: payment }),
-  hiddenFields: z.array(z.enum(optionalCheckoutFields)).max(optionalCheckoutFields.length).default([]),
+  hiddenFields: z
+    .array(z.enum(optionalCheckoutFields))
+    .max(optionalCheckoutFields.length)
+    .default([]),
   required: z.array(z.enum(checkoutFields)).max(checkoutFields.length),
 });
 export const config = schema.transform((c) => {
   // Older published templates and drafts can still contain the retired signup block.
-  c.sections = c.sections.filter(section => section.kind !== "newsletter");
-  c.required = c.required.filter(field => !c.hiddenFields.includes(field));
+  c.sections = c.sections.filter((section) => section.kind !== "newsletter");
+  c.required = c.required.filter((field) => !c.hiddenFields.includes(field));
+  // Earlier "keep content" drafts can contain the empty product hero from
+  // another theme. Only upgrade that exact placeholder, never merchant copy.
+  if (c.template === "grocery") {
+    const first = c.sections[0];
+    if (
+      first?.visible &&
+      first.kind === "hero" &&
+      first.slides.length === 1 &&
+      !first.items.length &&
+      JSON.stringify(first.slides[0]) ===
+        JSON.stringify({ ...slide(), height: 430 })
+    ) {
+      const defaults = theme("grocery").sections;
+      c.sections[0] = {
+        ...defaults[0],
+        mobile: first.mobile,
+        spacing: first.spacing,
+      };
+      if (
+        c.sections.length < 40 &&
+        !c.sections.some((s) => s.kind === "benefits")
+      )
+        c.sections.splice(1, 0, defaults[1]);
+    }
+  }
   if (c.homepageVersion === 2) return c;
   // Legacy stores had no explicit marker for removed sections. Never revive a hidden hero.
   const defaults = theme(c.template);
@@ -555,18 +654,35 @@ export type Config = z.infer<typeof schema>;
  * invalid navigation, media or theme values through to the storefront. */
 export function contactPreview(draft: Config, saved: Config): Config {
   const { phone, whatsapp, email } = draft;
-  const rest = config.safeParse({ ...draft, phone: "", whatsapp: "", email: "" });
+  const rest = config.safeParse({
+    ...draft,
+    phone: "",
+    whatsapp: "",
+    email: "",
+  });
   return { ...(rest.success ? rest.data : saved), phone, whatsapp, email };
 }
 
-export function checkoutFieldState(c: Config, field: CheckoutField, pickup = false) {
-  const deliveryOnly = ["region", "city", "address", "extra", "postal"].includes(field);
-  const locked = !pickup && (
-    (field === "city" && c.zones.length > 0) ||
-    (field === "region" && c.zones.some(zone => !!zone.region))
-  );
-  const visible = !(pickup && deliveryOnly) && (locked || !c.hiddenFields.includes(field));
-  const required = visible && field !== "coupon" && (locked || c.required.includes(field));
+export function checkoutFieldState(
+  c: Config,
+  field: CheckoutField,
+  pickup = false,
+) {
+  const deliveryOnly = [
+    "region",
+    "city",
+    "address",
+    "extra",
+    "postal",
+  ].includes(field);
+  const locked =
+    !pickup &&
+    ((field === "city" && c.zones.length > 0) ||
+      (field === "region" && c.zones.some((zone) => !!zone.region)));
+  const visible =
+    !(pickup && deliveryOnly) && (locked || !c.hiddenFields.includes(field));
+  const required =
+    visible && field !== "coupon" && (locked || c.required.includes(field));
   return { visible, required, locked };
 }
 
@@ -626,6 +742,33 @@ export const templates = {
       "categories",
       "featured",
       "text",
+    ],
+  },
+  grocery: {
+    label: "grocery",
+    hero: "split",
+    header: "search",
+    category: "tiles",
+    grid: "tabs",
+    detail: "specs",
+    footer: "directory",
+    motion: "fast",
+    palette: "Modern Orange",
+    font: "Inter",
+    arabic: "Cairo",
+    add: "full",
+    aspect: "1/1",
+    columns: 4,
+    gap: 18,
+    heading: 32,
+    radius: 12,
+    sections: [
+      "carousel",
+      "benefits",
+      "categories",
+      "featured",
+      "brands",
+      "viewed",
     ],
   },
   classic: {
@@ -720,6 +863,104 @@ export const templates = {
   },
 } as const;
 export type TemplateId = keyof typeof templates;
+function grocerySection(s: Section) {
+  const label = (ar: string, fr: string, en: string) => ({ ar, fr, en });
+  if (s.kind === "carousel") {
+    s.autoplay = true;
+    const shop = label("تسوق الآن", "Acheter", "Shop now");
+    const offers = label("اكتشف العروض", "Voir les offres", "Explore deals");
+    const main = {
+      ...slide(),
+      desktop: "/market.webp",
+      mobile: "/grocery.webp",
+      bleed: true,
+      height: 350,
+      inset: 16,
+      align: "center" as const,
+      bg: "#fff3e8",
+      opacity: 0,
+      title: label("مقاضيك اليومية", "Vos courses", "Daily groceries"),
+      highlight: label("في مكان واحد", "au même endroit", "in one place"),
+      subtitle: label(
+        "جودة عالية · أسعار مناسبة",
+        "Qualité et prix doux",
+        "Quality at fair prices",
+      ),
+      description: label(
+        "مواد غذائية، زيوت، حبوب وأكثر مع توصيل سريع",
+        "Épicerie, huiles et céréales en livraison rapide",
+        "Pantry staples, oils and grains delivered fast",
+      ),
+      cta: shop,
+      second: offers,
+      secondHref: "/products?sale=1",
+    };
+    s.slides = [
+      main,
+      {
+        ...main,
+        desktop: "/grains.webp",
+        mobile: "",
+        title: label("اكتشف", "Découvrez", "Browse"),
+        highlight: label("أقسامنا", "nos rayons", "our aisles"),
+        href: "/categories",
+      },
+      {
+        ...main,
+        desktop: "/grocery.webp",
+        mobile: "",
+        title: label("وفّر مع", "Profitez de", "Save with"),
+        highlight: label("عروضنا", "nos offres", "our deals"),
+        cta: offers,
+        href: main.secondHref,
+        second: shop,
+        secondHref: "/products",
+      },
+    ];
+  }
+  if (s.kind === "benefits") {
+    s.slides = [
+      [
+        label("خدمة الزبناء", "Service client", "Customer service"),
+        label("تواصل معنا", "Contactez-nous", "Get in touch"),
+      ],
+      [
+        label("جودة مضمونة", "Qualité garantie", "Quality guaranteed"),
+        label("منتجات أصلية", "Produits authentiques", "Genuine products"),
+      ],
+      [
+        label(
+          "دفع عند الاستلام",
+          "Paiement à la livraison",
+          "Cash on delivery",
+        ),
+        label("آمن وموثوق", "Simple et sûr", "Safe and reliable"),
+      ],
+      [
+        label("توصيل سريع", "Livraison rapide", "Fast delivery"),
+        label("إلى باب منزلك", "À domicile", "To your door"),
+      ],
+    ].map(([title, description], i) => ({
+      ...slide(),
+      title,
+      description,
+      benefitIcon: benefitIcons[i + 1],
+    }));
+  }
+  if (s.kind === "categories")
+    s.slides[0].title = label(
+      "الأقسام الرئيسية",
+      "Nos rayons",
+      "Shop by category",
+    );
+  if (s.kind === "featured")
+    s.slides[0].title = label(
+      "منتجات مميزة",
+      "Produits en vedette",
+      "Featured products",
+    );
+}
+
 export function theme(template: TemplateId) {
   const d = templates[template];
   const sections = d.sections.map((kind) => {
@@ -740,9 +981,24 @@ export function theme(template: TemplateId) {
             ? "pair"
             : "rail";
     if (kind === "new" || kind === "featured") s.arrangement = d.grid;
+    if (template === "grocery") grocerySection(s);
     return s;
   });
   const palette = colors(palettes[d.palette]);
+  if (template === "grocery")
+    Object.assign(
+      palette,
+      colors(["#bd4b00", "#e46000", "#ffffff", "#191a23"]),
+      {
+        search: "#f6f5f8",
+        price: "#191a23",
+        footer: "#fff9f5",
+        footerText: "#22222c",
+        footerLink: "#22222c",
+        footerTitle: "#bd4b00",
+        border: "#ecebf0",
+      },
+    );
   if (template === "natural")
     Object.assign(palette, {
       primary: "#244936",
@@ -777,12 +1033,21 @@ export function theme(template: TemplateId) {
       arabicFont: d.arabic,
       aspect: d.aspect,
       addStyle: d.add,
-      navPosition: template === "classic" ? "below" : "inline",
+      navPosition: d.header === "search" ? "below" : "inline",
       footerStyle: template === "minimal" ? "compact" : "columns",
       logoAlign: template === "premium" ? "center" : "start",
     } as Config["style"],
     sizes: {
       ...Object.fromEntries(Object.entries(ranges).map(([k, v]) => [k, v[0]])),
+      ...(template === "grocery" && {
+        width: 1160,
+        gap: 12,
+        size: 14,
+        subheading: 22,
+        titleSize: 13,
+        priceSize: 13,
+        buttonSize: 12,
+      }),
       desktop: d.columns,
       sectionGap: d.gap,
       heading: d.heading,
@@ -792,17 +1057,26 @@ export function theme(template: TemplateId) {
       buttonRadius: template === "modern" ? 32 : d.radius,
       shadow: 0,
       headingWeight:
-        template === "minimal" ? 500 : template === "premium" ? 600 : 700,
+        template === "grocery"
+          ? 800
+          : template === "minimal"
+            ? 500
+            : template === "premium"
+              ? 600
+              : 700,
     } as Config["sizes"],
     flags: {
       ...switches,
       sticky: true,
-      announce: template !== "minimal",
+      announce: template !== "minimal" && template !== "grocery",
       brand: template === "classic",
-      mega: template === "classic",
+      mega: d.header === "search",
       quantity: template === "classic",
-      expandSearch: template !== "classic",
+      expandSearch: d.header !== "search",
       badges: true,
+      availability: true,
+      quickView: true,
+      category: template === "grocery",
     },
   };
 }
@@ -817,7 +1091,16 @@ export function applyTemplate(
     ...next.sizes,
     reservationMinutes: c.sizes.reservationMinutes,
   };
-  if (complete) return { ...c, ...next, sizes, homepageVersion: 2 };
+  if (complete) {
+    if (id === "grocery" && c.colors.primary !== old.colors.primary) {
+      for (const key of keys(next.colors))
+        if (next.colors[key] === next.colors.primary && key !== "primary")
+          next.colors[key] = c.colors.primary;
+      next.colors.primary = c.colors.primary;
+      next.colors.accent = c.colors.primary;
+    }
+    return { ...c, ...next, sizes, homepageVersion: 2 };
+  }
   function keep<T extends Record<string, string | number | boolean>>(
     current: T,
     base: T,
@@ -913,6 +1196,7 @@ export const listingContent = z.object({
   description: multi,
   seo: multi,
   specs: multi,
+  packaging: multi.default(blank()),
   gallery: z.array(image).max(12),
   related: z.array(z.string()).max(40),
 });
@@ -921,6 +1205,7 @@ export const emptyListing = {
   description: blank(),
   seo: blank(),
   specs: blank(),
+  packaging: blank(),
   gallery: [],
   related: [],
 };
@@ -930,6 +1215,7 @@ export const tabs = [
   "homepage",
   "products",
   "orders",
+  "inbox",
   "couriers",
   "navigation",
   "shipping",

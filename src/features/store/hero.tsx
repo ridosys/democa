@@ -1,8 +1,9 @@
 "use client";
-import Image from "next/image";
+import Image, { getImageProps } from "next/image";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ArrowRight,
+  ShoppingCart,
   ChevronLeft,
   ChevronRight,
   Pause,
@@ -21,6 +22,7 @@ type Props = {
   l: Locale;
   items: Item[];
   preview: boolean;
+  footerActions?: React.ReactNode;
   purchase?: (p: Item) => void;
 };
 function photo(src: string, w: number) {
@@ -28,6 +30,20 @@ function photo(src: string, w: number) {
     /^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(?=v\d+\/)/,
     "$1c_limit,w_" + w + ",q_auto,f_auto/",
   );
+}
+function responsivePhoto(src: string) {
+  if (src.startsWith("/")) {
+    return getImageProps({
+      src,
+      alt: "",
+      width: 2172,
+      height: 724,
+      sizes: "100vw",
+    }).props.srcSet;
+  }
+  return [480, 900, 1500, 2100]
+    .map((w) => photo(src, w) + " " + w + "w")
+    .join(",");
 }
 function Art({
   a,
@@ -73,7 +89,11 @@ function Art({
               media={
                 preview ? (small ? "all" : "not all") : "(max-width:640px)"
               }
-              srcSet={photo(a.mobile, 960)}
+              srcSet={
+                a.mobile.startsWith("/")
+                  ? responsivePhoto(a.mobile)
+                  : photo(a.mobile, 960)
+              }
             />
           )}
           <img
@@ -87,9 +107,7 @@ function Art({
               img.removeAttribute("srcset");
               img.src = src;
             }}
-            srcSet={[480, 900, 1500, 2100]
-              .map((w) => photo(src, w) + " " + w + "w")
-              .join(",")}
+            srcSet={responsivePhoto(src)}
             sizes={custom ? "100vw" : "(max-width:640px) 90vw, 45vw"}
             loading={important ? "eager" : "lazy"}
             fetchPriority={important ? "high" : "auto"}
@@ -110,7 +128,38 @@ function Art({
     </div>
   );
 }
-export function Hero({ s, c, l, items, preview, purchase }: Props) {
+export function Hero(props: Props) {
+  const [now, tick] = useState(0);
+  const { slides } = props.s;
+  useEffect(() => {
+    if (!slides.some((a) => a.starts || a.ends)) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const refresh = () => {
+      const time = Date.now();
+      tick(time);
+      const next = Math.min(
+        ...slides
+          .flatMap((a) => [Date.parse(a.starts), Date.parse(a.ends)])
+          .filter((t) => t > time),
+      );
+      if (Number.isFinite(next))
+        timer = setTimeout(refresh, Math.min(next - time, 2147483647));
+    };
+    timer = setTimeout(refresh, 0);
+    return () => clearTimeout(timer);
+  }, [slides]);
+  const active = slides.filter(
+    (a) =>
+      a.enabled &&
+      (!a.starts || Date.parse(a.starts) <= now) &&
+      (!a.ends || (now && Date.parse(a.ends) > now)),
+  );
+  return active.length ? (
+    <Slider {...props} s={{ ...props.s, slides: active }} />
+  ) : null;
+}
+
+function Slider({ s, c, l, items, preview, purchase, footerActions }: Props) {
   const t = translator(l),
     lead = s.kind === "hero" || s.kind === "carousel",
     spot = s.kind === "spotlight";
@@ -121,6 +170,7 @@ export function Hero({ s, c, l, items, preview, purchase }: Props) {
   const list = photos.length ? photos : pool;
   const [n, go] = useState(0),
     [paused, pause] = useState(false),
+    [focused, focus] = useState(false),
     [hover, hold] = useState(false),
     start = useRef(0);
   const auto = templates[c.template].hero;
@@ -156,6 +206,7 @@ export function Hero({ s, c, l, items, preview, purchase }: Props) {
       !c.flags.motion ||
       paused ||
       hover ||
+      focused ||
       matchMedia("(prefers-reduced-motion: reduce)").matches
     )
       return;
@@ -164,7 +215,7 @@ export function Hero({ s, c, l, items, preview, purchase }: Props) {
       s.duration * 1000,
     );
     return () => clearInterval(timer);
-  }, [count, s.autoplay, s.duration, c.flags.motion, paused, hover]);
+  }, [count, s.autoplay, s.duration, c.flags.motion, paused, hover, focused]);
   const a = s.slides[index] || s.slides[0];
   const custom = !!(a.desktop || a.mobile || a.videoUrl);
   const offset =
@@ -262,13 +313,31 @@ export function Hero({ s, c, l, items, preview, purchase }: Props) {
   } as CSSProperties;
   const art = (
     <Art
-      {...{ a, src, alt: title || p?.title || name, important: lead, preview }}
+      {...{
+        a,
+        src,
+        alt: title || p?.title || name,
+        important: lead && !footerActions,
+        preview,
+      }}
     />
   );
-  const Heading = lead ? "h1" : "h2";
+  const Heading = lead && !footerActions ? "h1" : "h2";
   return (
     <div
       className={"campaign " + layout}
+      data-panorama={
+        c.template === "grocery" &&
+        layout === "split" &&
+        ["/market.webp", "/grains.webp"].includes(src)
+      }
+      role={count > 1 ? "region" : undefined}
+      aria-label={count > 1 ? t("slides") : undefined}
+      onKeyDown={(e) => {
+        if (count < 2 || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+        e.preventDefault();
+        step((e.key === "ArrowLeft" ? -1 : 1) * (l === "ar" ? -1 : 1));
+      }}
       data-extra={!!side}
       data-bleed={a.bleed && !side}
       data-supporting={!lead && !spot}
@@ -277,8 +346,9 @@ export function Hero({ s, c, l, items, preview, purchase }: Props) {
       style={style}
       onMouseEnter={() => hold(true)}
       onMouseLeave={() => hold(false)}
-      onFocus={(e) => {
-        if (!(e.target as HTMLElement).closest(".rotation")) pause(true);
+      onFocus={() => focus(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) focus(false);
       }}
     >
       <div
@@ -336,34 +406,40 @@ export function Hero({ s, c, l, items, preview, purchase }: Props) {
             {(spot || (product && market)) && p && c.flags.showPrice && (
               <strong dir="ltr">{p.price.toFixed(2)} MAD</strong>
             )}
-            <div className="row">
-              {spot && p && purchase && p.available && c.flags.addButton ? (
-                <button className="action" onClick={() => purchase(p)}>
-                  {local(a.cta, l) ||
-                    t(p.groups.length ? "quickView" : "addButton")}
-                  <ArrowRight size={17} />
-                </button>
-              ) : (
-                a.href && (
-                  <a
-                    className="action"
-                    href={
-                      product && a.href === "/products" && !local(a.cta, l)
-                        ? "/products/" + product.slug
-                        : a.href
-                    }
-                  >
-                    {local(a.cta, l) || t("shop")}
+            {footerActions ?? (
+              <div className="row">
+                {spot && p && purchase && p.available && c.flags.addButton ? (
+                  <button className="action" onClick={() => purchase(p)}>
+                    {local(a.cta, l) ||
+                      t(p.groups.length ? "quickView" : "addButton")}
                     <ArrowRight size={17} />
+                  </button>
+                ) : (
+                  a.href && (
+                    <a
+                      className="action"
+                      href={
+                        product && a.href === "/products" && !local(a.cta, l)
+                          ? "/products/" + product.slug
+                          : a.href
+                      }
+                    >
+                      {local(a.cta, l) || t("shop")}
+                      {c.template === "grocery" ? (
+                        <ShoppingCart size={16} />
+                      ) : (
+                        <ArrowRight size={17} />
+                      )}
+                    </a>
+                  )
+                )}
+                {a.secondHref && (
+                  <a className="action secondary" href={a.secondHref}>
+                    {local(a.second, l) || t("products")}
                   </a>
-                )
-              )}
-              {a.secondHref && (
-                <a className="action secondary" href={a.secondHref}>
-                  {local(a.second, l) || t("products")}
-                </a>
-              )}
-            </div>
+                )}
+              </div>
+            )}
           </div>
           {layout === "editorial" && !custom && list[1] && (
             <a className="inset-shot" href={"/products/" + list[1].slug}>
@@ -424,9 +500,12 @@ export function Hero({ s, c, l, items, preview, purchase }: Props) {
                   key={i}
                   href={slide.href || undefined}
                   style={{
-                    background: slide.bg === "#f2ede5" ? c.colors.background : slide.bg,
+                    background:
+                      slide.bg === "#f2ede5" ? c.colors.background : slide.bg,
                     color: ink(
-                      slide.ink === "#153e32" ? c.colors.headingColor : slide.ink,
+                      slide.ink === "#153e32"
+                        ? c.colors.headingColor
+                        : slide.ink,
                       slide.bg === "#f2ede5" ? c.colors.background : slide.bg,
                     ),
                   }}

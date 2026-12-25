@@ -3,7 +3,16 @@ import { useTransition } from "@/hooks/use-activity";
 import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { Hero } from "./hero";
-import { ArrowRight, Shapes, BadgeCheck } from "lucide-react";
+import {
+  LockKeyhole,
+  ArrowRight,
+  Shapes,
+  BadgeCheck,
+  Headset,
+  ShieldCheck,
+  CreditCard,
+  Truck,
+} from "lucide-react";
 import {
   templates,
   bannerKinds,
@@ -129,9 +138,19 @@ export function SectionView({
   );
   const byId = (ids: string[]) =>
     ids.flatMap((id) => items.filter((x) => x.id === id));
-  const products =
+  const grocery = c.template === "grocery";
+  const offer =
+    grocery &&
+    k === "categories" &&
+    (items.find((p) => p.available && p.compare > p.price) ??
+      items.find((p) => p.available && p.images.length && p.featured) ??
+      items.find((p) => p.available && p.images.length));
+  const featured = k === "featured" ? items.filter((x) => x.featured) : [];
+  const candidates =
     k === "featured"
-      ? items.filter((x) => x.featured)
+      ? grocery && !featured.length
+        ? items
+        : featured
       : k === "sale"
         ? items.filter((x) => x.compare > x.price)
         : k === "best"
@@ -141,13 +160,39 @@ export function SectionView({
             : k === "collection" && s.items.length
               ? byId(s.items)
               : items;
+  const filteredCategory =
+    ["collection", "featured", "best", "new", "sale", "viewed"].includes(k) &&
+    s.categoryFilter;
+  const products = filteredCategory
+    ? candidates.filter(
+        (p) =>
+          p.categorySlug === filteredCategory ||
+          p.parentSlug === filteredCategory,
+      )
+    : candidates;
+  if (filteredCategory && !products.length) return null;
+  const tabs =
+    grocery && s.arrangement === "tabs"
+      ? Array.from(new Map(products.map((p) => [p.categorySlug, p.category])))
+      : categories;
   const arranged =
     s.arrangement === "tabs"
       ? products.filter((p) => !tab || p.categorySlug === tab)
       : products;
-  const content = s.slides.filter(
-    (x) => local(x.title, l) || local(x.description, l),
-  );
+  const content = s.slides.filter((x) => {
+    if (k === "benefits") {
+      if (!x.enabled || (x.benefitIcon === "deliveryIcon" && !c.delivery))
+        return false;
+      if (x.benefitIcon === "paymentIcon" && !c.methods.cod.enabled)
+        return false;
+      if (
+        x.benefitIcon === "supportIcon" &&
+        !(c.email || c.whatsapp || c.phone || c.social.length)
+      )
+        return false;
+    }
+    return local(x.title, l) || local(x.description, l);
+  });
   if (["faq", "testimonials", "benefits"].includes(k) && !content.length)
     return null;
   if (k === "viewed" && !products.length) return null;
@@ -196,7 +241,7 @@ export function SectionView({
     return null;
   return (
     <div
-      className="stack"
+      className={offer ? "stack with-offer" : "stack"}
       style={
         a.bg === "#f2ede5"
           ? undefined
@@ -208,6 +253,12 @@ export function SectionView({
             }
       }
     >
+      {offer && (
+        <aside className="grocery-offer">
+          <strong>{t(offer.compare > offer.price ? "groceryOffer" : "groceryPick")}</strong>
+          {grid([offer])}
+        </aside>
+      )}
       <div className="section-heading">
         <h2>
           {["faq", "benefits", "testimonials", "text"].includes(k)
@@ -216,19 +267,30 @@ export function SectionView({
               : t(k)
             : title || t(k)}
         </h2>
-        {["featured", "new", "sale", "best", "categories", "brands"].includes(
-          k,
-        ) && (
+        {[
+          "featured",
+          "new",
+          "sale",
+          "best",
+          "categories",
+          "brands",
+          "collection",
+          "viewed",
+        ].includes(k) && (
           <a
             href={
-              k === "categories" || k === "brands"
-                ? "/" + k
-                : k === "sale"
-                  ? "/products?sale=1"
-                  : "/products"
+              filteredCategory
+                ? "/categories/" +
+                  filteredCategory +
+                  (k === "sale" ? "?sale=1" : "")
+                : k === "categories" || k === "brands"
+                  ? "/" + k
+                  : k === "sale"
+                    ? "/products?sale=1"
+                    : "/products"
             }
           >
-            {t("shop")} <ArrowRight size={16} />
+            {t(grocery ? "groceryView" : "shop")} <ArrowRight size={16} />
           </a>
         )}
       </div>
@@ -319,9 +381,18 @@ export function SectionView({
             <div
               key={i}
               className="panel whitespace-pre-line"
-              style={{ background: x.bg, color: x.ink, textAlign: x.align }}
+              style={{
+                background:
+                  grocery && k === "benefits" && x.bg === "#f2ede5"
+                    ? "#f7f5f6"
+                    : x.bg,
+                color: grocery && x.ink === "#153e32" ? "var(--text)" : x.ink,
+                textAlign: x.align,
+              }}
             >
-              {k === "benefits" && <BadgeCheck />}
+              {k === "benefits" && (
+                <BenefitIcon icon={x.benefitIcon} grocery={grocery} index={i} />
+              )}
               <h3>{local(x.title, l)}</h3>
               <RichText value={local(x.description, l)} />
             </div>
@@ -331,15 +402,17 @@ export function SectionView({
         <>
           {s.arrangement === "tabs" && (
             <div className="category-tabs">
-              {[["", t("products")], ...categories].map(([id, name]) => (
-                <button
-                  key={id}
-                  aria-pressed={tab === id}
-                  onClick={() => select(id)}
-                >
-                  {name}
-                </button>
-              ))}
+              {[["", t(grocery ? "groceryAll" : "products")], ...tabs].map(
+                ([id, name]) => (
+                  <button
+                    key={id}
+                    aria-pressed={tab === id}
+                    onClick={() => select(id)}
+                  >
+                    {name}
+                  </button>
+                ),
+              )}
             </div>
           )}
           {grid(
@@ -354,6 +427,31 @@ export function SectionView({
   );
 }
 
+function BenefitIcon({
+  grocery,
+  index,
+  icon,
+}: {
+  grocery: boolean;
+  index: number;
+  icon: Section["slides"][number]["benefitIcon"];
+}) {
+  if (icon !== "Auto") {
+    const Symbol = {
+      supportIcon: Headset,
+      qualityIcon: ShieldCheck,
+      paymentIcon: CreditCard,
+      deliveryIcon: Truck,
+      secureIcon: LockKeyhole,
+    }[icon];
+    return <Symbol aria-hidden />;
+  }
+  const Icon = grocery
+    ? ([Headset, ShieldCheck, CreditCard, Truck][index] ?? BadgeCheck)
+    : BadgeCheck;
+  return <Icon />;
+}
+
 export function CategoryArt({
   p,
   category = true,
@@ -361,7 +459,7 @@ export function CategoryArt({
   p?: Item;
   category?: boolean;
 }) {
-  const src = (category && p?.categoryImage) || p?.images[0];
+  const src = category ? p?.categoryImage || p?.images[0] : p?.brandLogo;
   return (
     <span className="category-art">
       {src && (

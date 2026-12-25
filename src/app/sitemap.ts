@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { pagePaths } from "@/features/store/page-settings";
 import { liveStore, catalog } from "@/features/store/service";
 import { getRequestOrigin } from "@/lib/request-origin";
 export const dynamic = "force-dynamic";
@@ -10,15 +11,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const paths = new Set([
     "/",
     "/products",
-    "/about",
-    "/contact",
-    "/faq",
+    ...pagePaths(c),
     ...items.flatMap((p) => [
       "/products/" + p.slug,
       "/categories/" + p.categorySlug,
       ...(p.brandSlug ? ["/brands/" + p.brandSlug] : []),
     ]),
-    ...c.pages.map((x) => "/pages/" + x.slug),
   ]);
   return [...paths].map((path) => ({ url: new URL(path, origin).href }));
 }

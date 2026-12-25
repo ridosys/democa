@@ -997,6 +997,7 @@ model Courier {
 }
 
 model WebOrder {
+  purchase StorePurchase?
   courierId   String?
   courier     Courier?     @relation(fields: [courierId], references: [id], onDelete: SetNull)
   orderId     String       @id
@@ -1213,5 +1214,49 @@ model ChequeSettingsChange {
   createdAt DateTime @default(now())
 
   @@unique([version, field])
+  @@index([createdAt])
+}
+
+model StoreAccount {
+  id        String @id @default(cuid())
+  email     String @unique
+  password  String
+  name      String
+  phone     String @default("")
+  addresses Json @default("[]")
+  sessionHash String? @unique
+  expires   DateTime?
+  orders    StorePurchase[]
+}
+
+model StorePurchase {
+  orderId String @id
+  order WebOrder @relation(fields: [orderId], references: [orderId], onDelete: Cascade)
+  accountId String
+  account StoreAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([accountId, createdAt])
+}
+
+enum ContactStatus {
+  UNREAD
+  READ
+  RESOLVED
+}
+
+model StoreMessage {
+  id        String        @id @default(cuid())
+  requestId String        @unique
+  name      String
+  phone     String
+  email     String?
+  subject   String
+  message   String
+  locale    String
+  status    ContactStatus @default(UNREAD)
+  createdAt DateTime      @default(now())
+
+  @@index([status, createdAt])
   @@index([createdAt])
 }

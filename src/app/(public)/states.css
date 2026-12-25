@@ -57,3 +57,8 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* Keep the logo and menus aligned across short and scrollable store pages. */
+html:has(.shop-shell) {
+  scrollbar-gutter: stable;
+}

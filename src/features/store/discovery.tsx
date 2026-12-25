@@ -1,8 +1,26 @@
 "use client";
 import { useState, useEffect, useRef, type ReactNode } from "react";
+import { Select } from "@base-ui/react/select";
+import Form from "next/form";
 import Link from "next/link";
 import Image from "next/image";
-import { Search, SlidersHorizontal, X, Package } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  RotateCcw,
+  Layers,
+  Tags,
+  Boxes,
+  ArrowDownUp,
+  BadgePercent,
+  PackageCheck,
+  LayoutGrid,
+  List,
+  Search,
+  SlidersHorizontal,
+  X,
+  Package,
+} from "lucide-react";
 import type { Locale } from "@/i18n/config";
 import type { Item } from "./service";
 import { translator } from "./labels";
@@ -18,7 +36,7 @@ export function Thumb({ p }: { p?: Item }) {
     </span>
   );
 }
-function matches(p: Item, q: string) {
+export function matches(p: Item, q: string) {
   const clean = (s: string) =>
     s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   return clean([p.title, p.brand, p.category].join(" ")).includes(
@@ -60,7 +78,8 @@ export function Finder({
       } catch {}
   }
   return (
-    <form
+    <Form
+      prefetch={false}
       className="stack finder"
       action="/products"
       onSubmit={(e) => {
@@ -142,7 +161,72 @@ export function Finder({
         <p role="status">{t("empty")}</p>
       )}
       <button className="action">{t("search")}</button>
-    </form>
+    </Form>
+  );
+}
+
+function CatalogSelect({
+  label,
+  value,
+  options,
+  change,
+  icon: Icon,
+  compact = false,
+}: {
+  label: string;
+  value: string;
+  options: Map<string, string>;
+  change: (value: string) => void;
+  icon: typeof Tags;
+  compact?: boolean;
+}) {
+  // Keep the popup inside the native drawer and the store's theme boundary.
+  const host = useRef<HTMLDivElement>(null);
+  return (
+    <div
+      className={compact ? "facet-select facet-sort" : "facet-select"}
+      ref={host}
+    >
+      {!compact && <span className="facet-caption">{label}</span>}
+      <Select.Root
+        modal={false}
+        value={value}
+        onValueChange={(v) => change(v ?? "")}
+      >
+        <Select.Trigger
+          className="facet-picker"
+          aria-label={label}
+          data-active={!!value}
+        >
+          <Icon size={17} aria-hidden />
+          <span>{options.get(value) || options.get("")}</span>
+          <Select.Icon>
+            <ChevronDown size={16} />
+          </Select.Icon>
+        </Select.Trigger>
+        <Select.Portal container={host}>
+          <Select.Positioner
+            className="facet-position"
+            alignItemWithTrigger={false}
+            sideOffset={6}
+            align="start"
+          >
+            <Select.Popup className="facet-options">
+              <Select.List>
+                {Array.from(options, ([id, name]) => (
+                  <Select.Item className="facet-option" key={id} value={id}>
+                    <Select.ItemText>{name}</Select.ItemText>
+                    <Select.ItemIndicator>
+                      <Check size={16} />
+                    </Select.ItemIndicator>
+                  </Select.Item>
+                ))}
+              </Select.List>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>
+    </div>
   );
 }
 
@@ -176,11 +260,7 @@ export function Catalog({
     };
   }, [preview]);
   const get = (k: string) => params.get(k) || "";
-  function set(k: string, v: string) {
-    const next = k ? new URLSearchParams(params) : new URLSearchParams();
-    next.delete("limit");
-    if (k && v) next.set(k, v);
-    else next.delete(k);
+  function commit(next: URLSearchParams) {
     write(next);
     if (!preview)
       history.replaceState(
@@ -188,6 +268,13 @@ export function Catalog({
         "",
         location.pathname + (next.size ? "?" + next : ""),
       );
+  }
+  function set(k: string, v: string) {
+    const next = new URLSearchParams(params);
+    next.delete("limit");
+    if (v) next.set(k, v);
+    else next.delete(k);
+    commit(next);
   }
   const base = items.filter(
     (p) =>
@@ -228,20 +315,31 @@ export function Catalog({
     );
   const limit = Math.max(24, Number(get("limit")) || 24);
   function select(key: string, label: string, values: Map<string, string>) {
+    if (!values.size) return null;
+    const options = new Map([
+      [
+        "",
+        t(
+          key === "category"
+            ? "allCategories"
+            : key === "brand"
+              ? "allBrands"
+              : "all",
+        ),
+      ],
+    ]);
+    values.forEach((name, id) => {
+      if (id) options.set(id, name);
+    });
     return (
-      values.size > 0 && (
-        <label key={key}>
-          {label}
-          <select value={get(key)} onChange={(e) => set(key, e.target.value)}>
-            <option value="">—</option>
-            {Array.from(values, ([id, name]) => (
-              <option value={id} key={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )
+      <CatalogSelect
+        key={key}
+        label={label}
+        value={get(key)}
+        options={options}
+        icon={key === "category" ? Layers : key === "brand" ? Tags : Boxes}
+        change={(v) => set(key, v)}
+      />
     );
   }
   const cats = new Map(base.map((p) => [p.categorySlug, p.category])),
@@ -250,15 +348,42 @@ export function Catalog({
         p.brand && p.brandSlug ? [[p.brandSlug, p.brand] as const] : [],
       ),
     );
+  const active = [
+    "q",
+    "category",
+    "brand",
+    "minPrice",
+    "maxPrice",
+    "availability",
+    "sale",
+    ...groups.map((name) => "v." + name),
+  ].filter((key) => !!get(key));
+  function reset() {
+    const next = new URLSearchParams(params);
+    for (const k of [...active, "limit"]) next.delete(k);
+    commit(next);
+  }
   const controls = (
     <div className="stack facets">
-      <input
-        type="search"
-        aria-label={t("search")}
-        placeholder={t("search")}
-        value={get("q")}
-        onChange={(e) => set("q", e.target.value)}
-      />
+      <div className="facet-top">
+        <SlidersHorizontal size={19} />
+        <strong>{t("filters")}</strong>
+        {active.length > 0 && <span>{active.length}</span>}
+        <button type="button" onClick={reset} disabled={!active.length}>
+          <RotateCcw size={14} />
+          {t("clear")}
+        </button>
+      </div>
+      <div className="facet-search">
+        <Search size={17} aria-hidden />
+        <input
+          type="search"
+          aria-label={t("search")}
+          placeholder={t("search")}
+          value={get("q")}
+          onChange={(e) => set("q", e.target.value)}
+        />
+      </div>
       {select("category", t("category"), cats)}
       {select("brand", t("brand"), brands)}
       {groups.map((name) =>
@@ -276,28 +401,42 @@ export function Catalog({
           ),
         ),
       )}
-      {["minPrice", "maxPrice"].map((k) => (
-        <label key={k}>
-          {t(k)}
-          <input
-            type="number"
-            min={0}
-            value={get(k)}
-            onChange={(e) => set(k, e.target.value)}
-          />
-        </label>
-      ))}
-      {["availability", "sale"].map((k) => (
-        <label key={k}>
-          <input
-            type="checkbox"
-            checked={!!get(k)}
-            onChange={(e) => set(k, e.target.checked ? "1" : "")}
-          />{" "}
-          {t(k)}
-        </label>
-      ))}
-      <button onClick={() => set("", "")}>{t("clear")}</button>
+      <fieldset className="facet-range">
+        <legend>
+          {t("price")} <small>MAD</small>
+        </legend>
+        {["minPrice", "maxPrice"].map((k) => (
+          <label key={k}>
+            {t(k)}
+            <input
+              type="number"
+              min={0}
+              step="any"
+              inputMode="decimal"
+              placeholder={k === "minPrice" ? "0" : "—"}
+              value={get(k)}
+              onChange={(e) => set(k, e.target.value)}
+            />
+          </label>
+        ))}
+      </fieldset>
+      <div className="facet-switches">
+        {(["availability", "sale"] as const).map((k) => {
+          const Icon = k === "sale" ? BadgePercent : PackageCheck;
+          return (
+            <label key={k}>
+              <Icon size={18} aria-hidden />
+              {t(k)}
+              <input
+                type="checkbox"
+                role="switch"
+                checked={!!get(k)}
+                onChange={(e) => set(k, e.target.checked ? "1" : "")}
+              />
+            </label>
+          );
+        })}
+      </div>
     </div>
   );
   return (
@@ -312,7 +451,7 @@ export function Catalog({
           src={banner}
         />
       )}
-      <div className="section-heading">
+      <div className="section-heading catalog-tools">
         <h1>
           {slug ? (path === "categories" ? cats : brands).get(slug) : t(path)}{" "}
           <small>({filtered.length})</small>
@@ -324,22 +463,37 @@ export function Catalog({
           >
             <SlidersHorizontal size={18} /> {t("filters")}
           </button>
-          <select
-            aria-label={t("price")}
-            value={get("sort")}
-            onChange={(e) => set("sort", e.target.value)}
+          <button
+            aria-label={t("grid")}
+            aria-pressed={get("view") !== "list"}
+            onClick={() => set("view", "")}
           >
-            {["", "ascending", "descending"].map((x) => (
-              <option key={x} value={x}>
-                {t(x || "new")}
-              </option>
-            ))}
-          </select>
+            <LayoutGrid size={18} />
+          </button>
+          <button
+            aria-label={t("listView")}
+            aria-pressed={get("view") === "list"}
+            onClick={() => set("view", "list")}
+          >
+            <List size={18} />
+          </button>
+          <CatalogSelect
+            compact
+            icon={ArrowDownUp}
+            label={t("sortProducts")}
+            value={get("sort")}
+            options={
+              new Map(
+                ["", "ascending", "descending"].map((k) => [k, t(k || "new")]),
+              )
+            }
+            change={(v) => set("sort", v)}
+          />
         </div>
       </div>
       <div className="row chips">
-        {Array.from(params)
-          .filter(([k]) => !["sort", "limit"].includes(k))
+        {active
+          .map((k) => [k, get(k)])
           .map(([k, v]) => (
             <button key={k} onClick={() => set(k, "")}>
               {k.startsWith("v.") ? k.slice(2) : t(k)}{" "}
@@ -354,13 +508,11 @@ export function Catalog({
             </button>
           ))}
       </div>
-      <div className="catalog">
+      <div className="catalog" data-view={get("view")}>
         <aside className="noMobile">{controls}</aside>
         <div className="stack">
           {grid(filtered.slice(0, limit))}
-          {!filtered.length && (
-            <button onClick={() => set("", "")}>{t("clear")}</button>
-          )}
+          {!filtered.length && <button onClick={reset}>{t("clear")}</button>}
           {filtered.length > limit && (
             <button
               className="action secondary"
@@ -371,7 +523,11 @@ export function Catalog({
           )}
         </div>
       </div>
-      <dialog ref={sheet} className="drawer" aria-label={t("filters")}>
+      <dialog
+        ref={sheet}
+        className="drawer filter-drawer"
+        aria-label={t("filters")}
+      >
         <button aria-label={t("close")} onClick={() => sheet.current?.close()}>
           <X />
         </button>

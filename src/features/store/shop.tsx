@@ -9,10 +9,13 @@ import {
 } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { navigateDocument } from "@/hooks/activity";
+import Form from "next/form";
+import { StoreHeader, useStoreBasket, useStoreNavigate } from "./store-navigation";
 import {
+  Globe,
   Heart,
   ShoppingBag,
+  ShoppingCart,
   Minus,
   Plus,
   Package,
@@ -36,14 +39,19 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { useLocale } from "@/i18n/locale-provider";
 import type { Locale } from "@/i18n/config";
-import { templates, keys, local, type Config } from "./config";
+import { headerHref, headerKeys, pageAvailable } from "./page-settings";
+import { templates, keys, local, isBuiltInPage, type Config } from "./config";
 import { translator } from "./labels";
 import type { Item } from "./service";
 import { Announcement, SectionView } from "./sections";
+import type { Shopper } from "./shopper";
+import { Account } from "./account";
 import { Checkout, Tracking } from "./checkout";
 import { tokens, ink } from "./presentation";
 import { CategoryArt } from "./sections";
-import { Catalog, Finder, Thumb } from "./discovery";
+import { Catalog, Finder, Thumb, matches } from "./discovery";
+import { ContactForm, GroceryContact } from "./grocery-contact";
+import { FooterBanner, FooterSocial } from "./grocery-footer";
 import "./shop.css";
 export const cartSchema = z
   .array(
@@ -173,6 +181,7 @@ function Details({
         {c.template === "premium" && <div className="signature-rule" />}
         {p.brand && <small>{p.brand}</small>}
         <h1>{p.title}</h1>
+        {p.packaging && <p>{p.packaging}</p>}
         {p.compare > p.price && c.flags.compare && (
           <del>{money(p.compare)}</del>
         )}
@@ -271,6 +280,7 @@ function Details({
   );
 }
 export function Shop({
+  customer = null,
   c,
   l,
   page,
@@ -279,6 +289,7 @@ export function Shop({
   preview,
   query = "",
 }: {
+  customer?: Shopper;
   query?: string;
   c: Config;
   l: Locale;
@@ -292,19 +303,24 @@ export function Shop({
     f = c.flags,
     b = c.style,
     s = c.sizes;
-  const [cart, update] = useState<Cart>([]),
-    [wish, favorite] = useState<string[]>([]),
-    [open, modal] = useState<Item | "cart" | "menu" | "search" | null>(null),
+  const { cart, update, wish, favorite } = useStoreBasket();
+  const [open, modal] = useState<Item | "cart" | "menu" | "search" | null>(null),
     dialog = useRef<HTMLDialogElement>(null);
   const [prices, rememberPrices] = useState<Record<string, number>>({});
+  const [searchTerm, suggest] = useState("");
   const [coupon, setCoupon] = useState("");
   const [viewed, seen] = useState<string[]>([]);
+  const navigate = useStoreNavigate();
   const header = useRef<HTMLElement>(null);
   useEffect(() => {
-    const el = header.current;
-    const scroll = () => el?.classList.toggle("compact", window.scrollY > 72);
+
+    const scroll = () => {
+      header.current?.classList.toggle("compact", !f.sticky && window.scrollY > 72);
+      header.current?.classList.toggle("pinned", f.sticky && window.scrollY > 0);
+    };
+    scroll();
     const close = (e: Event) =>
-      el?.querySelectorAll("details[open]").forEach((d) => {
+      header.current?.querySelectorAll("details[open]").forEach((d) => {
         if (
           e.type === "keydown"
             ? (e as KeyboardEvent).key === "Escape"
@@ -312,7 +328,7 @@ export function Shop({
         )
           d.removeAttribute("open");
       });
-    window.addEventListener("scroll", scroll, { passive: true });
+    if (!f.sticky || f.transparent) window.addEventListener("scroll", scroll, { passive: true });
     document.addEventListener("click", close);
     document.addEventListener("keydown", close);
     return () => {
@@ -320,7 +336,7 @@ export function Shop({
       document.removeEventListener("click", close);
       document.removeEventListener("keydown", close);
     };
-  }, []);
+  }, [f.sticky, f.transparent]);
   const [path, slug] = page.slice(1).split("/"),
     product =
       path === "products" && slug ? items.find((x) => x.slug === slug) : null;
@@ -352,7 +368,7 @@ export function Shop({
       } catch {}
     }, 0);
     return () => clearTimeout(timer);
-  }, [preview, product]);
+  }, [preview, product, update, favorite]);
   useEffect(() => {
     if (open) {
       dialog.current?.showModal();
@@ -413,7 +429,7 @@ export function Shop({
     persist(next.data);
     if (buy) {
       if (preview) preview("/checkout");
-      else navigateDocument("/checkout");
+      else navigate?.("/checkout");
     } else if (f.cartDrawer) modal("cart");
     else {
       modal(null);
@@ -424,6 +440,25 @@ export function Shop({
     const p = items.find((x) => x.id === r.id);
     return sum + (p ? cost(p, r.options) * r.quantity : 0);
   }, 0);
+  const deliveryFee =
+    c.delivery && !c.zones.length
+      ? c.free && total >= c.free
+        ? 0
+        : c.fee
+      : undefined;
+  const unavailable = cart.some((row) => {
+    const item = items.find((p) => p.id === row.id);
+    return (
+      !item?.available ||
+      row.options.some(
+        (id) => !item.groups.some((g) => g.options.some((o) => o.id === id)),
+      ) ||
+      item.groups.some(
+        (g) =>
+          g.isRequired && !g.options.some((o) => row.options.includes(o.id)),
+      )
+    );
+  });
   const basket = (
     <div className="stack basket">
       <h2>
@@ -452,9 +487,12 @@ export function Shop({
                     : x,
                 ),
               );
-            const stepper = ["classic", "modern", "natural"].includes(
-              c.template,
-            );
+            const stepper = [
+              "classic",
+              "modern",
+              "natural",
+              "grocery",
+            ].includes(c.template);
             const previous = prices[JSON.stringify([row.id, ...row.options])];
             return (
               <div key={i} className="row line">
@@ -474,6 +512,12 @@ export function Shop({
                         ? money(cost(p, row.options))
                         : t("outOfStock")}
                     </small>
+                  )}
+                  {p && c.flags.compare && p.compare > p.price && (
+                    <del>{money(p.compare)}</del>
+                  )}
+                  {p?.packaging && (
+                    <small className="block">{p.packaging}</small>
                   )}
                   <small className="block">
                     {p?.groups
@@ -538,11 +582,15 @@ export function Shop({
                 {local(c.estimate, l)}{" "}
                 {!c.zones.length && (
                   <>
-                    {t("shipping")} ·{" "}
-                    {money(c.free && total >= c.free ? 0 : c.fee)}
+                    {t("shipping")} · {money(deliveryFee ?? 0)}
                   </>
                 )}
               </small>
+            )}
+            {deliveryFee !== undefined && !c.pickup && !unavailable && (
+              <strong>
+                {t("total")} · {money(total + deliveryFee)}
+              </strong>
             )}
             {!open && path === "cart" && !c.hiddenFields.includes("coupon") && (
               <label>
@@ -563,10 +611,14 @@ export function Shop({
               </label>
             )}
             {open && <a href="/cart">{t("cart")}</a>}
-            {(path !== "checkout" || open) && (
-              <a className="action" href="/checkout">
-                {t("checkout")}
-              </a>
+            {unavailable ? (
+              <p role="alert">{t("unavailable")}</p>
+            ) : (
+              (path !== "checkout" || open) && (
+                <a className="action" href="/checkout">
+                  {t("checkout")}
+                </a>
+              )
             )}
             {open ? (
               <button onClick={() => modal(null)}>
@@ -588,6 +640,33 @@ export function Shop({
         {list.map((p) => {
           const href = "/products/" + p.slug,
             discount = p.compare > p.price;
+          const badge = f.badges &&
+            (!p.available || (discount && f.percentage) || p.recent) && (
+              <span
+                className="flag"
+                style={{
+                  color: ink(
+                    "#ffffff",
+                    !p.available
+                      ? c.colors.outOfStock
+                      : discount && f.percentage
+                        ? c.colors.discount
+                        : c.colors.newBadge,
+                  ),
+                  background: !p.available
+                    ? "var(--outOfStock)"
+                    : discount && f.percentage
+                      ? "var(--discount)"
+                      : "var(--newBadge)",
+                }}
+              >
+                {!p.available
+                  ? t("outOfStock")
+                  : discount && f.percentage
+                    ? "−" + Math.round(100 * (1 - p.price / p.compare)) + "%"
+                    : t("new")}
+              </span>
+            );
           return (
             <article
               key={p.id}
@@ -618,35 +697,7 @@ export function Shop({
                   />
                 )}
               </Link>
-              {f.badges &&
-                (!p.available || (discount && f.percentage) || p.recent) && (
-                  <span
-                    className="flag"
-                    style={{
-                      color: ink(
-                        "#ffffff",
-                        !p.available
-                          ? c.colors.outOfStock
-                          : discount && f.percentage
-                            ? c.colors.discount
-                            : c.colors.newBadge,
-                      ),
-                      background: !p.available
-                        ? "var(--outOfStock)"
-                        : discount && f.percentage
-                          ? "var(--discount)"
-                          : "var(--newBadge)",
-                    }}
-                  >
-                    {!p.available
-                      ? t("outOfStock")
-                      : discount && f.percentage
-                        ? "−" +
-                          Math.round(100 * (1 - p.price / p.compare)) +
-                          "%"
-                        : t("new")}
-                  </span>
-                )}
+              {b.card !== "grocery" && badge}
               <form
                 className="buy"
                 onSubmit={(e) => {
@@ -667,7 +718,14 @@ export function Shop({
                     {p.groups[0].options.map((o) => o.name).join(" · ")}
                   </small>
                 )}
-                {f.category && <small>{p.category}</small>}
+                {b.card === "grocery" && badge}
+                {(f.category || p.packaging) && (
+                  <small>
+                    {[f.category && p.category, p.packaging]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </small>
+                )}
                 {f.brand && <small>{p.brand}</small>}
                 <Link
                   prefetch={false}
@@ -703,7 +761,8 @@ export function Shop({
                       color: p.available ? "var(--success)" : "var(--error)",
                     }}
                   >
-                    {t(p.available ? "availability" : "outOfStock")} {p.stock}
+                    {t(p.available ? "availability" : "outOfStock")}{" "}
+                    {c.template !== "grocery" && p.stock}
                   </small>
                 )}
                 <div className="row">
@@ -741,6 +800,7 @@ export function Shop({
                   {f.quickView && (
                     <button
                       type="button"
+                      className="quick-look"
                       aria-label={t("quickView")}
                       onClick={() => modal(p)}
                     >
@@ -777,7 +837,9 @@ export function Shop({
       {c.whatsapp && (
         <a href={"https://wa.me/" + c.whatsapp.replace("+", "")}>
           <MessageCircle size={16} aria-hidden="true" />
-          <span>WhatsApp · <bdi dir="ltr">{c.whatsapp}</bdi></span>
+          <span>
+            WhatsApp · <bdi dir="ltr">{c.whatsapp}</bdi>
+          </span>
         </a>
       )}
       {c.email && (
@@ -786,8 +848,24 @@ export function Shop({
           <bdi dir="ltr">{c.email}</bdi>
         </a>
       )}
-      {address && <p><MapPin size={16} aria-hidden="true" />{address}</p>}
-      {hours && <p><Clock size={16} aria-hidden="true" />{hours}</p>}
+      {address && (
+        <p>
+          <MapPin size={16} aria-hidden="true" />
+          {address}
+        </p>
+      )}
+      {c.mapUrl && (
+        <a href={c.mapUrl} target="_blank" rel="noopener noreferrer">
+          <MapPin size={16} />
+          {t("mapUrl")}
+        </a>
+      )}
+      {hours && (
+        <p>
+          <Clock size={16} aria-hidden="true" />
+          {hours}
+        </p>
+      )}
     </div>
   );
   const links = (list: Config["navigation"]) =>
@@ -805,6 +883,7 @@ export function Shop({
     new Map(items.map((p) => [p.categorySlug, p.category])),
   );
   const hasContact = !!(
+    c.mapUrl ||
     c.phone ||
     c.email ||
     c.whatsapp ||
@@ -819,35 +898,49 @@ export function Shop({
   const footer = c.footerLayout;
   const footerStyle = {
     "--footer-gap": footer.footerGap >= 0 ? footer.footerGap + "px" : undefined,
-    "--footer-padding": footer.footerPadding >= 0 ? footer.footerPadding + "px" : undefined,
+    "--footer-padding":
+      footer.footerPadding >= 0 ? footer.footerPadding + "px" : undefined,
   } as CSSProperties;
+  const pageTitle = (key: string) =>
+    (isBuiltInPage(key) &&
+      local(c.pages.find((p) => p.slug === key)?.title, l)) ||
+    t(
+      key === "track-order"
+        ? "track"
+        : key === "account"
+          ? "profile"
+          : key || "homepage",
+    );
+  const showContactPage =
+    !c.deletedPages.includes("contact");
   const footerLinks = [
     "about",
-    ...(hasContact ? ["contact"] : []),
+    ...(showContactPage ? ["contact"] : []),
     ...(questions.length || c.pages.some((x) => x.slug === "faq")
       ? ["faq"]
       : []),
-    ...(f.account ? ["track-order"] : []),
+    ...(f.account ? ["account", "track-order"] : []),
     ...(f.cartIcon ? ["cart"] : []),
-  ];
+  ].filter((key) => pageAvailable(c, "/" + key));
   const navigation = (
     <nav className={b.navPosition}>
-      {!c.navigation.length
-        ? ["", "products", "about"].map((key) => (
-            <Link
-              key={key}
-              href={"/" + key}
-              prefetch={false}
-              aria-current={page === "/" + key ? "page" : undefined}
-            >
-              {t(key || "homepage")}
-            </Link>
-          ))
+      {!c.customNavigation && !c.navigation.length
+        ? headerKeys(c)
+            .map((key) => (
+              <Link
+                key={key}
+                href={headerHref(key)}
+                prefetch={false}
+                aria-current={page === "/" + key ? "page" : undefined}
+              >
+                {pageTitle(key)}
+              </Link>
+            ))
         : c.navigation
-            .filter((x) => !x.parent)
+            .filter((x) => !x.parent && x.href && local(x.label, l))
             .map((x, i) => {
               const children = c.navigation.filter(
-                (y) => y.parent && y.parent === x.href,
+                (y) => y.parent === x.href && y.href && local(y.label, l),
               );
               return children.length ? (
                 <details key={i}>
@@ -917,7 +1010,11 @@ export function Shop({
       aria-label={t("cart")}
       onClick={() => modal("cart")}
     >
-      <ShoppingBag size={21} />
+      {c.template === "grocery" ? (
+        <ShoppingCart size={21} />
+      ) : (
+        <ShoppingBag size={21} />
+      )}
       {cart.length > 0 && (
         <small aria-live="polite">
           {cart.reduce((n, x) => n + x.quantity, 0)}
@@ -926,7 +1023,9 @@ export function Shop({
     </button>
   );
   const selected = c.pages.find(
-    (x) => x.slug === (path === "pages" ? slug : path),
+    (x) =>
+      x.slug ===
+      (path === "pages" ? slug : isBuiltInPage(path) ? path : undefined),
   );
   const auto = l === "ar" ? b.arabicFont : b.latinFont,
     body = b.bodyFont === "Auto" ? auto : b.bodyFont,
@@ -950,14 +1049,55 @@ export function Shop({
     "--body": body,
     "--aspect": b.aspect,
     "--logoAlign": b.logoAlign,
-    "--width": f.fullWidth ? "100%" : s.width + "px",
+    "--width": f.fullWidth ? "100%" :
+      c.template === "grocery" && s.width === 1160
+        ? "min(90cqi, 1620px)"
+        : s.width + "px",
   } as CSSProperties;
   const storeName = local(c.name, l);
   const design = templates[c.template];
+  const grocery = c.template === "grocery";
+  const policies = c.pages.filter(
+    (x) =>
+      ["privacy", "returns", "shipping", "terms"].includes(x.slug) &&
+      (!footer.showCustomLinks ||
+        !c.footer.some((f) => f.href === "/pages/" + x.slug)),
+  );
+  const directory = [
+    {
+      title: t("storeLinks"),
+      paths: [
+        "",
+        "products",
+        ...(categories.length && f.categories && footer.showCategories
+          ? ["categories"]
+          : []),
+        ...(items.some((p) => p.compare > p.price) ? ["sale"] : []),
+        ...(footer.showBrands && items.some((p) => p.brandSlug)
+          ? ["brands"]
+          : []),
+        "about",
+      ],
+    },
+    {
+      title: t(c.delivery ? "footerDelivery" : "storeService"),
+      paths: [
+        ...footerLinks.filter((x) => ["account", "cart"].includes(x)),
+        "track-order",
+        ...(f.wishlist ? ["wishlist"] : []),
+      ],
+    },
+    {
+      title: t("footerHelp"),
+      paths: footerLinks.filter((x) => ["contact", "faq"].includes(x)),
+    },
+  ];
   const footerContent = {
     showBrands: (
       <>
-        {footer.showBrands && design.footer === "directory" &&
+        {footer.showBrands &&
+          !grocery &&
+          design.footer === "directory" &&
           items.some((x) => x.brandSlug) && (
             <details open>
               <summary>{t("brands")}</summary>
@@ -985,105 +1125,79 @@ export function Shop({
         {footer.showIdentity && design.footer === "signature" && (
           <div className="footer-signature">{storeName}</div>
         )}
-        {footer.showIdentity && (c.footerLogo || c.alternative || c.logo ? (
-          <Image
-            width={s.logoWidth}
-            height={s.logoHeight}
-            className="max-h-16 object-contain"
-            src={c.footerLogo || c.alternative || c.logo}
-            alt={storeName}
-          />
-        ) : (
-          <h3>{storeName}</h3>
-        ))}
+        {footer.showIdentity &&
+          (c.footerLogo || c.alternative || c.logo ? (
+            <Image
+              width={s.logoWidth}
+              height={s.logoHeight}
+              className="max-h-16 object-contain"
+              src={c.footerLogo || c.alternative || c.logo}
+              alt={storeName}
+            />
+          ) : (
+            <h3 className="footer-name">
+              {grocery && <ShoppingBag aria-hidden />}
+              {storeName}
+            </h3>
+          ))}
       </>
     ),
     showDescription: (
       <>
-        {footer.showDescription && design.footer === "artisan" && local(c.slogan, l) && (
-          <h3>{local(c.slogan, l)}</h3>
+        {footer.showDescription &&
+          design.footer === "artisan" &&
+          local(c.slogan, l) && <h3>{local(c.slogan, l)}</h3>}
+        {footer.showDescription && local(c.description, l) && (
+          <p>{local(c.description, l)}</p>
         )}
-        {footer.showDescription && local(c.description, l) && <p>{local(c.description, l)}</p>}
       </>
     ),
     showContact: (
       <>
         {footer.showContact && hasContact && (
           <section className="footer-contact">
-            <h3>{t("contact")}</h3>
+            <h3>{t(grocery ? "footerContact" : "contact")}</h3>
             {contact}
-            {c.social.length > 0 && social}
+            {(!grocery || !footer.showIdentity) &&
+              c.social.length > 0 &&
+              social}
           </section>
         )}
       </>
     ),
     showCategories: (
       <>
-        {footer.showCategories && f.categories && categories.length > 0 && (
-          <details open>
-            <summary>{t("categories")}</summary>
-            <div>
-              {categories.slice(0, 6).map(([slug, name]) => (
-                <Link key={slug} href={"/categories/" + slug}>
-                  {name}
-                </Link>
-              ))}
-            </div>
-          </details>
-        )}
+        {!grocery &&
+          footer.showCategories &&
+          f.categories &&
+          categories.length > 0 && (
+            <details open>
+              <summary>{t("categories")}</summary>
+              <div>
+                {categories.slice(0, 6).map(([slug, name]) => (
+                  <Link key={slug} href={"/categories/" + slug}>
+                    {name}
+                  </Link>
+                ))}
+              </div>
+            </details>
+          )}
       </>
     ),
     showCustomLinks: (
       <>
-        {footer.showCustomLinks && Array.from(new Set(c.footer.map((x) => x.column))).map((col) => (
-          <details open key={col}>
-            <summary>{col || t("navigation")}</summary>
-            <div>{links(c.footer.filter((x) => x.column === col))}</div>
-          </details>
-        ))}
+        {footer.showCustomLinks &&
+          Array.from(new Set(c.footer.map((x) => x.column))).map((col) => (
+            <details open key={col}>
+              <summary>{col || t("navigation")}</summary>
+              <div>{links(c.footer.filter((x) => x.column === col))}</div>
+            </details>
+          ))}
       </>
     ),
   };
-  return (
-    <div
-      dir={l === "ar" ? "rtl" : "ltr"}
-      lang={l}
-      className={
-        "storefront " +
-        (preview ? "" : "live-store ") +
-        (f.motion ? "motion" : "")
-      }
-      style={css}
-      data-theme={c.template}
-      data-detail={design.detail}
-      data-motion={design.motion}
-      data-path={path}
-      data-footer={b.footerStyle}
-      data-bottom={
-        f.bottomNav && !product && path !== "checkout" && path !== "cart"
-      }
-      onClickCapture={(e) => {
-        const link = (e.target as HTMLElement).closest("a");
-        if (!link) return;
-        if (open) modal(null);
-        if (preview) {
-          e.preventDefault();
-          const href = link.getAttribute("href");
-          if (href?.startsWith("/")) preview(href.split("?")[0]);
-        }
-      }}
-    >
-      {Array.from(new Set([body, font])).map((name) => (
-        <link
-          key={name}
-          rel="stylesheet"
-          href={
-            "https://fonts.googleapis.com/css2?family=" +
-            encodeURIComponent(name) +
-            "&display=swap"
-          }
-        />
-      ))}
+  const top = (
+    <>
       {f.announce && <Announcement c={c} l={l} />}
       <header
         data-layout={design.header}
@@ -1122,14 +1236,18 @@ export function Shop({
                 )}
               </>
             ) : (
-              local(c.short, l) || storeName
+              <>
+                {c.template === "grocery" && <ShoppingBag aria-hidden />}
+                {local(c.short, l) || storeName}
+              </>
             )}
           </Link>
           {design.header === "artisan" && local(c.slogan, l) && (
             <span className="artisan-mark">{local(c.slogan, l)}</span>
           )}
           {design.header === "search" && f.searchBar && (
-            <form
+            <Form
+              prefetch={false}
               className="market-search"
               action="/products"
               onSubmit={(e) => {
@@ -1141,54 +1259,146 @@ export function Shop({
             >
               <input
                 type="search"
+                key={page}
                 name="q"
-                placeholder={t("search")}
+                onChange={(e) => suggest(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") suggest("");
+                }}
+                placeholder={t(
+                  c.template === "grocery" ? "grocerySearch" : "search",
+                )}
                 aria-label={t("search")}
               />
               <button aria-label={t("search")}>
                 <Search />
               </button>
-            </form>
+              {searchTerm.trim() && (
+                <div className="suggestions">
+                  {items
+                    .filter((p) => matches(p, searchTerm))
+                    .slice(0, 6)
+                    .map((p) => (
+                      <a key={p.id} href={"/products/" + p.slug}>
+                        <Thumb p={p} />
+                        <span>{p.title}</span>
+                        {f.showPrice && money(p.price)}
+                      </a>
+                    ))}
+                </div>
+              )}
+            </Form>
           )}
           {navigation}
           <div className="row tools">
             {searchButton}
             {f.wishlist && (
-              <a aria-label={t("wishlist")} href="/wishlist">
+              <a className="bag" aria-label={t("wishlist")} href="/wishlist">
                 <Heart size={19} />
+                {wish.length > 0 && (
+                  <small aria-live="polite">{wish.length}</small>
+                )}
               </a>
             )}
             {f.account && (
-              <a aria-label={t("track")} href="/track-order">
+              <a aria-label={t("profile")} href="/account">
                 <UserRound size={19} />
+                {c.template === "grocery" && <span>{t("profile")}</span>}
               </a>
             )}
             {cartButton}
             {language}
             {f.showPhone && c.phone && <a href={"tel:" + c.phone}>{c.phone}</a>}
             {f.showWhatsApp && c.whatsapp && (
-              <a href={"https://wa.me/" + c.whatsapp.replace("+", "")} aria-label={`WhatsApp · ${c.whatsapp}`}>
+              <a
+                href={"https://wa.me/" + c.whatsapp.replace("+", "")}
+                aria-label={`WhatsApp · ${c.whatsapp}`}
+              >
                 <MessageCircle />
               </a>
             )}
           </div>
         </div>
       </header>
+    </>
+  );
+  return (
+    <>
+    {!preview && (
+      <StoreHeader>
+        <div
+          className={"storefront store-header" + (f.motion ? " motion" : "")}
+          style={css}
+          dir={l === "ar" ? "rtl" : "ltr"}
+          lang={l}
+          data-theme={c.template}
+          data-sticky={f.sticky}
+        >
+          {top}
+        </div>
+      </StoreHeader>
+    )}
+    <div
+      dir={l === "ar" ? "rtl" : "ltr"}
+      lang={l}
+      className={
+        "storefront " +
+        (preview ? "" : "live-store ") +
+        (f.motion ? "motion" : "")
+      }
+      style={css}
+      data-theme={c.template}
+      data-detail={design.detail}
+      data-motion={design.motion}
+      data-path={path}
+      data-footer={b.footerStyle}
+      data-bottom={
+        f.bottomNav && !product && path !== "checkout" && path !== "cart"
+      }
+      onClick={(e) => {
+        // Let the link handle client navigation before unmounting the drawer.
+        if (open && (e.target as HTMLElement).closest("a")) modal(null);
+      }}
+      onClickCapture={(e) => {
+        const link = (e.target as HTMLElement).closest("a");
+        if (!link) return;
+
+        if (preview) {
+          e.preventDefault();
+          const href = link.getAttribute("href");
+          if (href?.startsWith("/")) preview(href.split("?")[0]);
+        }
+      }}
+    >
+      {Array.from(new Set([body, font])).map((name) => (
+        <link
+          key={name}
+          rel="stylesheet"
+          href={
+            "https://fonts.googleapis.com/css2?family=" +
+            encodeURIComponent(name) +
+            "&display=swap"
+          }
+        />
+      ))}
+      {preview && top}
       <main className="wrap content">
-        {path && (
+        {path && !(grocery && path === "contact") && (
           <nav>
             <Link prefetch={false} href="/">
               {t("homepage")}
             </Link>{" "}
             /{" "}
             <a href={path === "pages" ? page : "/" + path}>
-              {t(
-                path === "track-order"
-                  ? "track"
-                  : path === "order-confirmation"
-                    ? "orders"
-                    : path,
-              )}
+              {isBuiltInPage(path)
+                ? pageTitle(path)
+                : t(
+                    path === "track-order"
+                      ? "track"
+                      : path === "order-confirmation"
+                        ? "orders"
+                        : path,
+                  )}
             </a>
             {slug &&
               " / " +
@@ -1346,41 +1556,65 @@ export function Shop({
               {basket}
             </details>
             <Checkout
+              customer={customer}
               coupon={coupon}
               c={c}
               l={l}
-              cart={cart}
+              cart={unavailable ? [] : cart}
               preview={!!preview}
               clear={() => persist([])}
             />
           </div>
+        ) : path === "account" && f.account ? (
+          <Account
+            key={customer?.email || "guest"}
+            customer={customer}
+            l={l}
+            preview={!!preview}
+            contact={showContactPage}
+            wishlist={f.wishlist}
+          />
         ) : ["track-order", "order-confirmation"].includes(path) ? (
           <Tracking
-            contact={hasContact}
+            contact={showContactPage}
             preview={!!preview}
             l={l}
             confirmation={path === "order-confirmation"}
           />
+        ) : path === "contact" && grocery ? (
+          <GroceryContact c={c} l={l} preview={!!preview} />
         ) : path === "contact" ? (
           <section className="story">
-            <h1>{t("contact")}</h1>
+            <h1>{pageTitle("contact")}</h1>
+            {selected && (
+              <p className="whitespace-pre-line">{local(selected.body, l)}</p>
+            )}
             {contact}
             {social}
-            {!hasContact && (
-              <Link className="action" href="/products">
-                {t("continueShopping")}
-              </Link>
-            )}
+            <ContactForm l={l} preview={!!preview} />
           </section>
-        ) : selected ? (
+        ) : path === "pages" && selected ? (
           <div className="panel whitespace-pre-line">
             <h1>{local(selected.title, l)}</h1>
             {local(selected.body, l)}
           </div>
         ) : path === "about" ? (
           <section className="story">
-            <h1>{storeName}</h1>
-            <p>{local(c.description, l) || local(c.slogan, l)}</p>
+            {c.aboutImage && (
+              <Image
+                src={c.aboutImage}
+                width={1200}
+                height={480}
+                alt={storeName}
+                sizes="(max-width: 760px) 100vw, 760px"
+              />
+            )}
+            <h1>{local(selected?.title, l) || storeName}</h1>
+            <p className="whitespace-pre-line">
+              {selected
+                ? local(selected.body, l)
+                : local(c.description, l) || local(c.slogan, l)}
+            </p>
             {contact}
             <Link className="action" href="/products">
               {t("shop")}
@@ -1388,19 +1622,20 @@ export function Shop({
           </section>
         ) : (
           <section className="story">
-            <h1>{t("faq")}</h1>
-            {questions.length ? (
-              questions.map((x, i) => (
-                <details key={i}>
-                  <summary>{local(x.title, l)}</summary>
-                  <div>{local(x.description, l)}</div>
-                </details>
-              ))
-            ) : (
-              <p>{t("empty")}</p>
+            <h1>{pageTitle("faq")}</h1>
+            {selected && (
+              <p className="whitespace-pre-line">{local(selected.body, l)}</p>
             )}
-            {hasContact ? (
-              <Link href="/contact">{t("contact")}</Link>
+            {questions.length
+              ? questions.map((x, i) => (
+                  <details key={i}>
+                    <summary>{local(x.title, l)}</summary>
+                    <div>{local(x.description, l)}</div>
+                  </details>
+                ))
+              : !selected && <p>{t("empty")}</p>}
+            {showContactPage ? (
+              <Link href="/contact">{pageTitle("contact")}</Link>
             ) : (
               <Link href="/products">{t("continueShopping")}</Link>
             )}
@@ -1409,42 +1644,120 @@ export function Shop({
       </main>
       <footer
         data-layout={design.footer}
-        data-align={footer.footerAlignment === "templateDefault" && footer.footerGap >= 0 ? "center" : footer.footerAlignment}
-        style={footerStyle}
+        data-align={
+          footer.footerAlignment === "templateDefault" && footer.footerGap >= 0
+            ? "center"
+            : footer.footerAlignment
+        }
+        style={
+          grocery
+            ? ({
+                ...footerStyle,
+                ...(c.colors.footer === "#22222c" && {
+                  "--footer": "#fff9f5",
+                  "--footerText": "#22222c",
+                  "--footerLink": "#22222c",
+                  "--footerTitle": "var(--primary)",
+                }),
+              } as CSSProperties)
+            : footerStyle
+        }
       >
+        {grocery && <FooterBanner c={c} l={l} preview={!!preview} />}
         <div className="wrap stack">
           <div className="footer-grid">
-            {footer.footerOrder.map((column) => (
-              <Fragment key={column}>{footerContent[column]}</Fragment>
-            ))}
+            {footer.footerOrder.map((column) =>
+              grocery &&
+              column === "showDescription" &&
+              footer.showIdentity ? null : grocery &&
+                column === "showIdentity" &&
+                footer.showIdentity ? (
+                <div key={column} className="footer-intro">
+                  {footerContent.showIdentity}
+                  {footer.showDescription && local(c.slogan, l) && (
+                    <strong>{local(c.slogan, l)}</strong>
+                  )}
+                  {footerContent.showDescription}
+                  {footer.showContact && <FooterSocial c={c} l={l} />}
+                </div>
+              ) : (
+                <Fragment key={column}>{footerContent[column]}</Fragment>
+              ),
+            )}
+            {grocery &&
+              footer.showBottomLinks &&
+              directory.map(({ title, paths }, i) => {
+                const visible = paths.filter((x) => pageAvailable(c, "/" + x));
+                return (
+                  (visible.length > 0 || (i === 2 && policies.length > 0)) && (
+                    <details open key={title} className="footer-directory">
+                      <summary>{title}</summary>
+                      <div>
+                        {visible.map((x) => (
+                          <a
+                            key={x}
+                            href={x === "sale" ? "/products?sale=1" : "/" + x}
+                          >
+                            {pageTitle(x)}
+                          </a>
+                        ))}
+                        {i === 1 &&
+                          footer.showPayments &&
+                          f.paymentIcons &&
+                          (["cod", "bank", "pickup"] as const)
+                            .filter((k) => c.methods[k].enabled)
+                            .map((k) => <span key={k}>{t(k)}</span>)}
+                        {i === 2 &&
+                          policies.map((x) => (
+                            <Link key={x.slug} href={"/pages/" + x.slug}>
+                              {local(x.title, l)}
+                            </Link>
+                          ))}
+                      </div>
+                    </details>
+                  )
+                );
+              })}
           </div>
           <nav>
-            {footer.showBottomLinks && footerLinks.map((x) => (
-              <a key={x} href={"/" + x}>
-                {t(x === "track-order" ? "track" : x)}
-              </a>
-            ))}
-            {footer.showBottomLinks && c.pages
-              .filter(
-                (x) =>
-                  ["privacy", "returns", "shipping", "terms"].includes(
-                    x.slug,
-                  ) && (!footer.showCustomLinks || !c.footer.some((f) => f.href === "/pages/" + x.slug)),
-              )
-              .map((x) => (
+            {grocery && footer.showCopyright && (
+              <small>
+                © {new Date().getFullYear()} {storeName}{" "}
+                {local(c.copyright, l) || t("footerRights")}
+              </small>
+            )}
+            {!grocery &&
+              footer.showBottomLinks &&
+              footerLinks.map((x) => (
+                <a key={x} href={"/" + x}>
+                  {pageTitle(x)}
+                </a>
+              ))}
+            {!grocery &&
+              footer.showBottomLinks &&
+              policies.map((x) => (
                 <Link key={x.slug} href={"/pages/" + x.slug}>
                   {local(x.title, l)}
                 </Link>
               ))}
-            {footer.showLanguage && language}
-            {footer.showPayments && f.paymentIcons && (
+            {footer.showLanguage &&
+              language &&
+              (grocery ? (
+                <label className="footer-language">
+                  <Globe size={19} />
+                  {language}
+                </label>
+              ) : (
+                language
+              ))}
+            {!grocery && footer.showPayments && f.paymentIcons && (
               <>
                 {c.methods.bank.enabled && <CreditCard />}
                 {c.methods.cod.enabled && <Truck />}
               </>
             )}
           </nav>
-          {footer.showPayments && f.paymentIcons && (
+          {!grocery && footer.showPayments && f.paymentIcons && (
             <small>
               {(["cod", "bank", "pickup"] as const)
                 .filter((k) => c.methods[k].enabled)
@@ -1452,7 +1765,7 @@ export function Shop({
                 .join(" · ")}
             </small>
           )}
-          {footer.showCopyright && local(c.copyright, l)}
+          {!grocery && footer.showCopyright && local(c.copyright, l)}
         </div>
       </footer>
       {f.bottomNav && !product && path !== "checkout" && path !== "cart" && (
@@ -1473,7 +1786,7 @@ export function Shop({
           )}
           {cartButton}
           {f.account && (
-            <Link aria-label={t("account")} href="/track-order">
+            <Link aria-label={t("account")} href="/account">
               <UserRound />
             </Link>
           )}
@@ -1508,7 +1821,7 @@ export function Shop({
               <h2>{storeName}</h2>
               {navigation}
               {f.wishlist && <a href="/wishlist">{t("wishlist")}</a>}
-              {f.account && <a href="/track-order">{t("account")}</a>}
+              {f.account && <a href="/account">{t("account")}</a>}
               {language}
               {contact}
             </div>
@@ -1518,5 +1831,6 @@ export function Shop({
         </dialog>
       )}
     </div>
+    </>
   );
 }

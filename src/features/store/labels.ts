@@ -1,5 +1,14 @@
 import type { Locale } from "@/i18n/config";
 const labels: Record<string, string> = {
+  allCategories: "كل الأقسام|Toutes les catégories",
+  allBrands: "كل العلامات التجارية|Toutes les marques",
+  sortProducts: "ترتيب المنتجات|Trier les produits",
+  headerLinks: "روابط شريط التنقل|Liens de navigation",
+  addLink: "إضافة رابط|Ajouter un lien",
+  resetLinks: "استعادة الروابط الافتراضية|Rétablir les liens par défaut",
+  mainLink: "رابط رئيسي|Lien principal",
+  categoryMenu: "قائمة الأقسام|Menu des catégories",
+  linkName: "اسم الرابط|Nom du lien",
   footerOrder: "ترتيب أعمدة التذييل|Ordre des colonnes du pied de page",
   lastMonthDays: "آخر 30 يومًا|30 derniers jours",
   footerLayout: "تنسيق التذييل|Mise en page du pied de page",
@@ -268,6 +277,9 @@ const labels: Record<string, string> = {
   maxPrice: "أعلى سعر|Prix max.",
 };
 const english: Record<string, string> = {
+  headerLinks: "Header navigation",
+  resetLinks: "Restore default links",
+  mainLink: "Top-level link",
   footerOrder: "Footer column order",
   lastMonthDays: "Last 30 days",
   footerLayout: "Footer layout",
@@ -761,4 +773,164 @@ Object.assign(english, {
   courierSearch: "Search by name or phone",
   noCourierMatch: "No matching couriers",
   generateInvoice: "Generate invoice",
+});
+
+Object.assign(labels, {
+  benefitIcon: "رمز الميزة|Icône du service",
+  supportIcon: "الدعم|Assistance",
+  qualityIcon: "الجودة|Qualité",
+  paymentIcon: "الدفع|Paiement",
+  deliveryIcon: "التوصيل|Livraison",
+  secureIcon: "التسوق الآمن|Achat sécurisé",
+  storeLinks: "روابط سريعة|Liens rapides",
+  storeService: "خدمة العملاء|Service client",
+  storeLegal: "معلومات قانونية|Informations légales",
+  grocery: "بقالة|Épicerie",
+  groceryPick: "اختيارنا|Notre sélection",
+  groceryOffer: "عرض خاص|Offre spéciale",
+  groceryAll: "جميع المنتجات|Tous les produits",
+  groceryView: "عرض الكل|Voir tout",
+  grocerySearch: "ابحث عن منتج، علامة تجارية، أو قسم..|Rechercher un produit, une marque ou un rayon…",
+});
+Object.assign(english, {
+  benefitIcon: "Benefit icon",
+  supportIcon: "Support",
+  qualityIcon: "Quality",
+  paymentIcon: "Payment",
+  deliveryIcon: "Delivery",
+  secureIcon: "Secure shopping",
+  storeLinks: "Quick links",
+  storeService: "Customer service",
+  storeLegal: "Legal information",
+  grocery: "Grocery",
+  groceryPick: "Our pick",
+  groceryOffer: "Special offer",
+  groceryAll: "All products",
+  groceryView: "View all",
+  grocerySearch: "Search products, brands or categories…",
+});
+
+Object.assign(labels, {
+  reservedPage: "الروابط about وcontact وfaq محجوزة لصفحات المتجر. اختر رابطًا آخر.|Les identifiants about, contact et faq sont réservés. Choisissez un autre identifiant.",
+  storePages: "صفحات المتجر|Pages de la boutique",
+  customPages: "صفحات مخصصة|Pages personnalisées",
+  restorePage: "استرجاع الصفحة|Restaurer la page",
+  pagePublishHint: "اختر اللغة لتعديل المحتوى. تظهر التغييرات للزوار بعد النشر.|Choisissez la langue à modifier. Les changements seront visibles après publication.",
+  deletePageHint: "بعد النشر، ستختفي الصفحة وروابطها من المتجر ولن يعمل عنوانها. يمكنك استرجاعها مع محتواها لاحقًا.|Après publication, la page et ses liens seront retirés de la boutique et son adresse sera indisponible. Vous pourrez restaurer la page avec son contenu.",
+});
+Object.assign(english, {
+  reservedPage: "The slugs about, contact and faq are reserved for store pages. Choose a different slug.",
+  storePages: "Store pages",
+  customPages: "Custom pages",
+  restorePage: "Restore page",
+  pagePublishHint: "Choose a language to edit the content. Customers see changes after you publish.",
+  deletePageHint: "After publishing, the page and its links will disappear from the store and its URL will stop working. You can restore the page and its content later.",
+});
+
+Object.assign(labels, {
+  groceryFor: "المواد الغذائية والبيع بالجملة|Épicerie et vente en gros",
+  categoryFilter: "منتجات قسم محدد|Produits par catégorie",
+  profile: "حسابي|Mon compte",
+  login: "تسجيل الدخول|Connexion",
+  logout: "تسجيل الخروج|Déconnexion",
+  shopPassword: "كلمة المرور (12 حرفًا على الأقل)|Mot de passe (12 caractères minimum)",
+  accountError: "تعذر إتمام الطلب. تحقق من بياناتك وحاول مجددًا.|Vérifiez vos informations et réessayez.",
+  listView: "قائمة|Liste",
+  aboutImage: "صورة من نحن|Image de présentation",
+  mapUrl: "الموقع على الخريطة|Voir sur la carte",
+  openEmail: "فتح تطبيق البريد|Ouvrir la messagerie",
+  packaging: "الوحدة أو العبوة|Unité ou conditionnement",
+});
+
+Object.assign(english, {
+  groceryFor: "Groceries and wholesale",
+  availability: "In stock",
+  profile: "My account",
+  shopPassword: "Password (at least 12 characters)",
+  accountError: "Check your details and try again.",
+  mapUrl: "View on map",
+  openEmail: "Open email app",
+  packaging: "Unit or packaging",
+});
+
+Object.assign(labels, {
+  groceryFooter: "بانر التذييل وتطبيقات المتجر|Bannière et applications du pied de page",
+  showBanner: "عرض البانر|Afficher la bannière",
+  googlePlayUrl: "رابط Google Play|Lien Google Play",
+  appStoreUrl: "رابط App Store|Lien App Store",
+  bannerMessage: "وصف البانر|Description de la bannière",
+  footerDelivery: "خدمة التوصيل|Service de livraison",
+  footerHelp: "خدمة المساعدة|Assistance",
+  footerContact: "تواصل معنا|Nous contacter",
+  footerRights: "جميع الحقوق محفوظة|Tous droits réservés",
+  footerTracking: "تتبّع الطلبات وتحديث حالتها بسهولة|Suivez facilement vos commandes et leur statut",
+});
+Object.assign(english, {
+  groceryFooter: "Footer banner and store apps",
+  googlePlayUrl: "Google Play URL",
+  appStoreUrl: "App Store URL",
+  footerDelivery: "Delivery service",
+  footerHelp: "Help center",
+  footerContact: "Contact us",
+  footerRights: "All rights reserved",
+  footerTracking: "Track your orders and get status updates",
+});
+
+Object.assign(labels, {
+  hereTo:"نحن هنا|Nous sommes là",
+  helpYou:"لمساعدتك|pour vous aider",
+  contactLead:"لديك سؤال، اقتراح أو طلب؟ لا تتردد في مراسلتنا وسنجيبك في أقرب وقت.|Une question, une suggestion ou une demande ? Écrivez-nous, nous vous répondrons au plus vite.",
+  sendMessage:"أرسل لنا رسالة|Envoyez-nous un message",
+  contactDetails:"معلومات التواصل|Nos coordonnées",
+  fullName:"الاسم الكامل|Nom complet",
+  enterName:"أدخل اسمك|Votre nom",
+  phoneNumber:"رقم الهاتف|Numéro de téléphone",
+  messageSubject:"موضوع الرسالة|Objet du message",
+  chooseSubject:"اختر الموضوع|Choisissez un sujet",
+  writeMessage:"اكتب رسالتك هنا...|Écrivez votre message ici…",
+  suggestion:"اقتراح|Suggestion",
+  otherTopic:"موضوع آخر|Autre sujet",
+  sendWhatsApp:"إرسال عبر واتساب|Envoyer sur WhatsApp",
+  followUs:"تابعنا على|Suivez-nous",
+});
+Object.assign(english, {
+  hereTo:"We’re here to", helpYou:"help you",
+  contactLead:"Have a question, suggestion or request? Send us a message and we’ll reply as soon as possible.",
+  sendMessage:"Send us a message", enterName:"Enter your name",
+  chooseSubject:"Choose a subject", writeMessage:"Write your message here…",
+  otherTopic:"Other", sendWhatsApp:"Send via WhatsApp",
+});
+
+Object.assign(labels, {
+  inbox:"الرسائل|Messages",
+  websiteInbox:"رسائل المتجر|Messages de la boutique",
+  inboxHint:"طلبات التواصل الواردة من موقعك|Demandes reçues depuis votre site",
+  inboxAll:"الكل|Tous",
+  UNREAD:"غير مقروءة|Non lus",
+  READ:"مقروءة|Lus",
+  RESOLVED:"تمت المعالجة|Traités",
+  inboxSearch:"ابحث بالاسم أو الهاتف أو البريد أو نص الرسالة|Nom, téléphone, e-mail ou message",
+  inboxEmpty:"لا توجد رسائل هنا|Aucun message ici",
+  inboxSelect:"اختر رسالة لعرض التفاصيل|Choisissez un message à consulter",
+  inboxReply:"الرد عبر البريد|Répondre par e-mail",
+  inboxResolve:"تمت المعالجة|Marquer comme traité",
+  inboxReopen:"إعادة فتح|Rouvrir",
+  inboxUnread:"وضع علامة غير مقروءة|Marquer comme non lu",
+  inboxRead:"وضع علامة مقروءة|Marquer comme lu",
+  inboxRefresh:"تحديث الرسائل|Actualiser les messages",
+  inboxFailed:"تعذر تحديث الرسالة. حدّث القائمة وحاول مجددًا.|Actualisez la liste et réessayez.",
+  sendingMessage:"جارٍ الإرسال…|Envoi en cours…",
+  messageReceived:"وصلتنا رسالتك|Message bien reçu",
+  messageThanks:"شكرًا لتواصلك معنا. سنرد عليك في أقرب وقت.|Merci de nous avoir contactés. Nous vous répondrons au plus vite.",
+  anotherMessage:"إرسال رسالة أخرى|Envoyer un autre message",
+  messageFailed:"تعذر إرسال رسالتك. تحقق من البيانات وحاول مجددًا بعد قليل.|Envoi impossible. Vérifiez vos informations et réessayez dans un instant.",
+});
+Object.assign(english, {
+  inbox:"Messages",websiteInbox:"Store inbox",inboxHint:"Enquiries from your website",
+  inboxAll:"All",UNREAD:"Unread",READ:"Read",RESOLVED:"Resolved",
+  inboxSearch:"Search name, phone, email or message",inboxEmpty:"No messages here",inboxSelect:"Select a message to read it",
+  inboxReply:"Reply by email",inboxResolve:"Mark resolved",inboxReopen:"Reopen",inboxUnread:"Mark unread",inboxRead:"Mark read",
+  inboxRefresh:"Refresh messages",inboxFailed:"Couldn’t update this message. Refresh and try again.",
+  sendingMessage:"Sending…",messageReceived:"Message received",messageThanks:"Thanks for contacting us. We’ll get back to you as soon as possible.",
+  anotherMessage:"Send another message",messageFailed:"We couldn’t send your message. Check your details and try again shortly.",
 });

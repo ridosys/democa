@@ -1,4 +1,6 @@
-import type { CSSProperties, ReactNode } from "react";
+import StoreLoading from "./store-loading";
+import { StoreNavigation } from "@/features/store/store-navigation";
+import { Suspense, type CSSProperties, type ReactNode } from "react";
 import { liveStore } from "@/features/store/service";
 import { templates } from "@/features/store/config";
 import { tokens } from "@/features/store/presentation";
@@ -31,7 +33,10 @@ export default async function PublicLayout({
           : undefined
       }
     >
-      {children}
+      <StoreNavigation>
+        {/* A stable boundary retains the visible storefront during route transitions. */}
+        <Suspense fallback={<StoreLoading />}>{children}</Suspense>
+      </StoreNavigation>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 "use server";
+import { messageStates } from "./contact-message";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -368,4 +369,14 @@ export async function payOnlineOrder(input: unknown) {
       });
   revalidatePath(path + "/orders");
   return { error: result.error };
+}
+
+export async function changeMessageStatus(input:unknown) {
+  await authorize();
+  const {id, previous, status}=z.object({
+    id:z.cuid(), previous:z.enum(messageStates),status:z.enum(messageStates),
+  }).parse(input);
+  const changed=await prisma.storeMessage.updateMany({where:{id,status:previous},data:{status}});
+  revalidatePath(path,"layout");
+  return changed.count===1;
 }

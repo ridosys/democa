@@ -15,6 +15,7 @@ export default async function robots() {
               "/choose",
               "/api/",
               "/checkout",
+              "/account",
               "/cart",
               "/track-order",
               "/order",

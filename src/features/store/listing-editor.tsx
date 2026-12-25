@@ -381,7 +381,7 @@ function ProductEditor({
                     ))}
                   </select>
                   <Fields
-                    data={{ title, description, specs, seo }}
+                    data={{ title, description, packaging: content.packaging, specs, seo }}
                     language={lang}
                     change={(x) => setContent({ ...content, ...x })}
                   />

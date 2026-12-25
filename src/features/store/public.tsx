@@ -1,9 +1,11 @@
+import { shopper } from "./shopper";
 import { cache } from "react";
 import { redirect, notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getLocale } from "@/i18n/server";
 import { hasFeature } from "@/lib/features";
 import { getRequestOrigin } from "@/lib/request-origin";
+import { pageAvailable, storefrontPages } from "./page-settings";
 import { local } from "./config";
 import { catalog, liveStore, bestIds } from "./service";
 import { Shop } from "./shop";
@@ -16,6 +18,7 @@ const context = cache(async () => {
 });
 const privatePages = [
   "checkout",
+  "account",
   "cart",
   "wishlist",
   "order-confirmation",
@@ -23,7 +26,8 @@ const privatePages = [
 ];
 export async function metadataFor(page: string): Promise<Metadata> {
   const { c, l, items } = await context();
-  if (!c || c.maintenance) return { robots: { index: false, follow: false } };
+  if (!c || c.maintenance || !pageAvailable(c, page))
+    return { robots: { index: false, follow: false } };
   const [kind, slug] = page.slice(1).split("/");
   const item =
     kind === "products" ? items.find((x) => x.slug === slug) : undefined;
@@ -37,6 +41,15 @@ export async function metadataFor(page: string): Promise<Metadata> {
     local(content?.title, l) ||
     (kind === "categories" && category) ||
     (kind === "brands" && brand) ||
+    (kind &&
+      !slug &&
+      translator(l)(
+        kind === "track-order"
+          ? "track"
+          : kind === "account"
+            ? "profile"
+            : kind,
+      )) ||
     local(c.seoTitle, l) ||
     local(c.name, l);
   const description =
@@ -69,6 +82,7 @@ export async function PublicStore({
   if (!(await hasFeature("ECOMMERCE"))) redirect("/dashboard");
   const { c, l, items } = await context();
   if (!c) notFound();
+  if (page === "/account" && !c.flags.account) notFound();
   if (c.maintenance)
     return (
       <main className="grid min-h-screen place-items-center p-10">
@@ -83,7 +97,7 @@ export async function PublicStore({
       slug &&
       !items.some((x) => x.categorySlug === slug)) ||
     (kind === "brands" && slug && !items.some((x) => x.brandSlug === slug)) ||
-    (kind === "pages" && !c.pages.some((x) => x.slug === slug))
+    !pageAvailable(c, page)
   )
     notFound();
   const structured = p
@@ -91,10 +105,12 @@ export async function PublicStore({
         "@context": "https://schema.org",
         "@type": "Product",
         name: p.title,
+        brand: p.brand ? { "@type": "Brand", name: p.brand } : undefined,
         description: p.description,
         image: p.images,
         offers: {
           "@type": "Offer",
+          url: (await getRequestOrigin()) + page,
           price: p.price,
           priceCurrency: "MAD",
           availability:
@@ -113,10 +129,17 @@ export async function PublicStore({
         />
       )}
       <Shop
+        customer={
+          c.flags.account && ["account", "checkout"].includes(kind)
+            ? await shopper(kind === "account")
+            : null
+        }
         c={{
-          ...c,
+          ...storefrontPages({
+            ...c,
+            sections: c.sections.filter((s) => s.visible),
+          }),
           tier: "custom",
-          sections: c.sections.filter((s) => s.visible),
           methods: {
             ...c.methods,
             ...Object.fromEntries(
