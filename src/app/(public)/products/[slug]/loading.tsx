@@ -2,7 +2,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function ProductDetailLoading() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12">
+    <div aria-busy="true" className="product-loading mx-auto max-w-6xl px-4 py-12">
       <div className="grid gap-8 lg:grid-cols-2">
         <Skeleton className="aspect-square w-full rounded-2xl" />
         <div className="space-y-6">

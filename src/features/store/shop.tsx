@@ -20,7 +20,6 @@ import {
   Plus,
   Package,
   Search,
-  UserRound,
   X,
   CreditCard,
   Truck,
@@ -44,8 +43,6 @@ import { templates, keys, local, isBuiltInPage, type Config } from "./config";
 import { translator } from "./labels";
 import type { Item } from "./service";
 import { Announcement, SectionView } from "./sections";
-import type { Shopper } from "./shopper";
-import { Account } from "./account";
 import { Checkout, Tracking } from "./checkout";
 import { tokens, ink } from "./presentation";
 import { CategoryArt } from "./sections";
@@ -280,7 +277,6 @@ function Details({
   );
 }
 export function Shop({
-  customer = null,
   c,
   l,
   page,
@@ -289,7 +285,6 @@ export function Shop({
   preview,
   query = "",
 }: {
-  customer?: Shopper;
   query?: string;
   c: Config;
   l: Locale;
@@ -301,6 +296,7 @@ export function Shop({
   const { setLocale } = useLocale(),
     t = translator(l),
     f = c.flags,
+    sticky = f.sticky || (!preview && page.split("/")[1] === "products"),
     b = c.style,
     s = c.sizes;
   const { cart, update, wish, favorite } = useStoreBasket();
@@ -315,8 +311,8 @@ export function Shop({
   useEffect(() => {
 
     const scroll = () => {
-      header.current?.classList.toggle("compact", !f.sticky && window.scrollY > 72);
-      header.current?.classList.toggle("pinned", f.sticky && window.scrollY > 0);
+      header.current?.classList.toggle("compact", !sticky && window.scrollY > 72);
+      header.current?.classList.toggle("pinned", sticky && window.scrollY > 0);
     };
     scroll();
     const close = (e: Event) =>
@@ -328,7 +324,7 @@ export function Shop({
         )
           d.removeAttribute("open");
       });
-    if (!f.sticky || f.transparent) window.addEventListener("scroll", scroll, { passive: true });
+    if (!sticky || f.transparent) window.addEventListener("scroll", scroll, { passive: true });
     document.addEventListener("click", close);
     document.addEventListener("keydown", close);
     return () => {
@@ -336,7 +332,7 @@ export function Shop({
       document.removeEventListener("click", close);
       document.removeEventListener("keydown", close);
     };
-  }, [f.sticky, f.transparent]);
+  }, [sticky, f.transparent]);
   const [path, slug] = page.slice(1).split("/"),
     product =
       path === "products" && slug ? items.find((x) => x.slug === slug) : null;
@@ -907,9 +903,7 @@ export function Shop({
     t(
       key === "track-order"
         ? "track"
-        : key === "account"
-          ? "profile"
-          : key || "homepage",
+        : key || "homepage",
     );
   const showContactPage =
     !c.deletedPages.includes("contact");
@@ -919,7 +913,7 @@ export function Shop({
     ...(questions.length || c.pages.some((x) => x.slug === "faq")
       ? ["faq"]
       : []),
-    ...(f.account ? ["account", "track-order"] : []),
+    "track-order",
     ...(f.cartIcon ? ["cart"] : []),
   ].filter((key) => pageAvailable(c, "/" + key));
   const navigation = (
@@ -1082,7 +1076,7 @@ export function Shop({
     {
       title: t(c.delivery ? "footerDelivery" : "storeService"),
       paths: [
-        ...footerLinks.filter((x) => ["account", "cart"].includes(x)),
+        ...footerLinks.filter((x) => x === "cart"),
         "track-order",
         ...(f.wishlist ? ["wishlist"] : []),
       ],
@@ -1203,7 +1197,7 @@ export function Shop({
         data-layout={design.header}
         ref={header}
         style={{
-          position: f.sticky ? "sticky" : "relative",
+          position: sticky ? "sticky" : "relative",
           background: f.transparent ? "transparent" : undefined,
         }}
       >
@@ -1300,12 +1294,6 @@ export function Shop({
                 )}
               </a>
             )}
-            {f.account && (
-              <a aria-label={t("profile")} href="/account">
-                <UserRound size={19} />
-                {c.template === "grocery" && <span>{t("profile")}</span>}
-              </a>
-            )}
             {cartButton}
             {language}
             {f.showPhone && c.phone && <a href={"tel:" + c.phone}>{c.phone}</a>}
@@ -1332,7 +1320,7 @@ export function Shop({
           dir={l === "ar" ? "rtl" : "ltr"}
           lang={l}
           data-theme={c.template}
-          data-sticky={f.sticky}
+          data-sticky={sticky}
         >
           {top}
         </div>
@@ -1556,7 +1544,6 @@ export function Shop({
               {basket}
             </details>
             <Checkout
-              customer={customer}
               coupon={coupon}
               c={c}
               l={l}
@@ -1565,15 +1552,6 @@ export function Shop({
               clear={() => persist([])}
             />
           </div>
-        ) : path === "account" && f.account ? (
-          <Account
-            key={customer?.email || "guest"}
-            customer={customer}
-            l={l}
-            preview={!!preview}
-            contact={showContactPage}
-            wishlist={f.wishlist}
-          />
         ) : ["track-order", "order-confirmation"].includes(path) ? (
           <Tracking
             contact={showContactPage}
@@ -1785,11 +1763,6 @@ export function Shop({
             </Link>
           )}
           {cartButton}
-          {f.account && (
-            <Link aria-label={t("account")} href="/account">
-              <UserRound />
-            </Link>
-          )}
         </nav>
       )}
       {open && (
@@ -1821,7 +1794,6 @@ export function Shop({
               <h2>{storeName}</h2>
               {navigation}
               {f.wishlist && <a href="/wishlist">{t("wishlist")}</a>}
-              {f.account && <a href="/account">{t("account")}</a>}
               {language}
               {contact}
             </div>

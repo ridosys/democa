@@ -62,3 +62,29 @@
 html:has(.shop-shell) {
   scrollbar-gutter: stable;
 }
+
+/* Horizontal clipping must leave the viewport as the sticky scroll container. */
+body:has(.shop-shell) {
+  overflow-x: clip;
+}
+.catalog-loading {
+  width: min(90%, 1620px);
+  margin-inline: auto;
+  min-height: 100dvh;
+  padding-block: 24px;
+  color: var(--shop-text, #1c2226);
+}
+.catalog-loading [data-slot="skeleton"] {
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  border-radius: var(--shop-radius, 10px);
+}
+.catalog-placeholders {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(var(--shop-cols, 4), minmax(0, 1fr));
+}
+@media (max-width: 900px) {
+  .catalog-placeholders {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

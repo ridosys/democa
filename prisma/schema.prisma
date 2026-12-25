@@ -997,7 +997,7 @@ model Courier {
 }
 
 model WebOrder {
-  purchase StorePurchase?
+  purchase StorePurchase? @ignore
   courierId   String?
   courier     Courier?     @relation(fields: [courierId], references: [id], onDelete: SetNull)
   orderId     String       @id
@@ -1227,6 +1227,8 @@ model StoreAccount {
   sessionHash String? @unique
   expires   DateTime?
   orders    StorePurchase[]
+
+  @@ignore
 }
 
 model StorePurchase {
@@ -1237,6 +1239,7 @@ model StorePurchase {
   createdAt DateTime @default(now())
 
   @@index([accountId, createdAt])
+  @@ignore
 }
 
 enum ContactStatus {

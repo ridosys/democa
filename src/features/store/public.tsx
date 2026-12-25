@@ -1,4 +1,3 @@
-import { shopper } from "./shopper";
 import { cache } from "react";
 import { redirect, notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -18,7 +17,6 @@ const context = cache(async () => {
 });
 const privatePages = [
   "checkout",
-  "account",
   "cart",
   "wishlist",
   "order-confirmation",
@@ -46,9 +44,7 @@ export async function metadataFor(page: string): Promise<Metadata> {
       translator(l)(
         kind === "track-order"
           ? "track"
-          : kind === "account"
-            ? "profile"
-            : kind,
+          : kind,
       )) ||
     local(c.seoTitle, l) ||
     local(c.name, l);
@@ -82,7 +78,6 @@ export async function PublicStore({
   if (!(await hasFeature("ECOMMERCE"))) redirect("/dashboard");
   const { c, l, items } = await context();
   if (!c) notFound();
-  if (page === "/account" && !c.flags.account) notFound();
   if (c.maintenance)
     return (
       <main className="grid min-h-screen place-items-center p-10">
@@ -129,11 +124,6 @@ export async function PublicStore({
         />
       )}
       <Shop
-        customer={
-          c.flags.account && ["account", "checkout"].includes(kind)
-            ? await shopper(kind === "account")
-            : null
-        }
         c={{
           ...storefrontPages({
             ...c,

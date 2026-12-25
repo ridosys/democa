@@ -197,7 +197,6 @@ export function Editor({
             "/products?sale=1",
             "/brands",
             "/categories",
-            "/account",
             ...paths,
             "/track-order",
             "/wishlist",

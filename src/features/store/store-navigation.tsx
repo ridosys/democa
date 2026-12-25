@@ -44,7 +44,6 @@ export function StoreHeader({ children }: { children: ReactNode }) {
 }
 
 export const useStoreNavigate = () => useContext(Navigate)?.push;
-export const useStoreRefresh = () => useContext(Navigate)?.refresh;
 
 export function StoreNavigation({ children }: { children: ReactNode }) {
   const router = useRouter();

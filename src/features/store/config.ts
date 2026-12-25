@@ -187,7 +187,6 @@ export const switches = {
   mega: false,
   cartIcon: true,
   wishlist: true,
-  account: true,
   language: true,
   showPhone: false,
   showWhatsApp: false,

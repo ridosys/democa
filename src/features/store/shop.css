@@ -3238,13 +3238,11 @@ dialog.template-window {
 }
 .storefront .catalog[data-view="list"] .grid-products article .media { width: min(34%, 172px); }
 .storefront .catalog[data-view="list"] .buy { flex: 1; min-width: 0; padding-inline-end: 42px; }
-.storefront .shopper { align-items: start; }
-.storefront :is(.shopper, .contact-form) label { display: grid; gap: 5px; }
+.storefront .contact-form label { display: grid; gap: 5px; }
 .storefront .contact-form { width: 100%; }
-.storefront .shopper fieldset { padding: var(--gap); border: var(--hair); border-radius: var(--radius); }
 .storefront[data-theme="grocery"] .panel { border-radius: var(--radius); }
 .storefront[data-theme="grocery"] .catalog aside .facets { background: var(--surface); padding: 16px; border: var(--hair); border-radius: var(--radius); }
-.storefront[data-theme="grocery"] :is(.shopper, .basket, .checkout-layout, .product-detail, .tracking) .action { min-height: 44px; }
+.storefront[data-theme="grocery"] :is(.basket, .checkout-layout, .product-detail, .tracking) .action { min-height: 44px; }
 .storefront[data-theme="grocery"] .product-detail .purchase { gap: 10px; }
 .storefront[data-theme="grocery"] .catalog .grid-products article .buy { min-width: 0; }
 .storefront .content > section:empty { display: none; }
@@ -3687,6 +3685,7 @@ dialog.template-window {
 }
 .store-navigation > .storefront.live-store { min-height: 0; flex: 1; }
 .storefront.store-header { z-index: 6; position: relative; }
+.store-navigation:has(.product-loading) > .store-header,
 .storefront.store-header[data-sticky="true"] { position: sticky; top: 0; }
 /* Maintenance and error pages do not have an interactive storefront. */
-.store-navigation:not(:has(.live-store)) > .store-header { display: none; }
+.store-navigation:not(:has(.live-store, .product-loading, .shop-loading)) > .store-header { display: none; }
