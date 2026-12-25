@@ -1936,7 +1936,7 @@
   max-width: 72px;
 }
 .storefront .grid-products article.classic .buy button.full {
-  flex: 1;
+  flex: 1 1 max-content;
   width: auto;
 }
 .storefront .grid-products article.minimal .buy {
