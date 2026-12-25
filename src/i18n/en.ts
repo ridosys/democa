@@ -49,6 +49,8 @@ export const en = {
     "next": "Next page"
   },
   common: {
+    showPassword: "Show password",
+    hidePassword: "Hide password",
     increase: "Increase quantity",
     decrease: "Decrease quantity",
     navigation: "Navigation",
@@ -266,6 +268,7 @@ export const en = {
     products: "Products",
     categories: "Categories",
     brands: "Brands",
+    couriers: "Couriers",
     customers: "Customers",
     orders: "Orders",
     invoices: "Invoices",
@@ -923,6 +926,15 @@ export const en = {
     createError: "An error occurred while creating the order",
   },
   customers: {
+    excel: {
+      title: "Import customers from Excel",
+      hint: "Use the first sheet. Name is required. Phone, Email, Address and Notes are optional. Format phones as text to keep leading zeros. Duplicate names or phone numbers are skipped.",
+      template: "Download template",
+      invalid: "Check the .xlsx file and its Name header. Include 1–5,000 rows, up to 5 MB.",
+      name: "Name must have at least two characters.",
+      phone: "Phone must have at least six characters.",
+      email: "Invalid email address.",
+    },
     profile: "Customer profile",
     photo: {
       title: "Customer photo",

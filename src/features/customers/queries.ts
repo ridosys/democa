@@ -32,6 +32,15 @@ const CUSTOMER_SORT_CLAUSES: Record<CustomerSort, Prisma.Sql> = {
   balance_asc: Prisma.sql`c.balance ASC`,
 };
 
+export function customerFilters(params: { q?: string | null; debtFilter?: string | null; sort?: string | null }) {
+  const { q, debtFilter, sort } = params;
+  return {
+    query: q?.trim() || undefined,
+    debtFilter: debtFilter === "HAS_DEBT" || debtFilter === "NO_DEBT" ? debtFilter as DebtFilter : undefined,
+    sort: sort && Object.hasOwn(CUSTOMER_SORT_CLAUSES, sort) ? sort as CustomerSort : undefined,
+  };
+}
+
 export async function getCustomersPage({
   query,
   debtFilter,
@@ -41,7 +50,8 @@ export async function getCustomersPage({
   query?: string;
   debtFilter?: DebtFilter;
   sort?: CustomerSort;
-  page: number;
+  /** null exports every matching row, including contact details. */
+  page: number | null;
 }) {
   const searchClause = query
     ? Prisma.sql`AND (c.name ILIKE ${"%" + query + "%"} OR c.phone ILIKE ${"%" + query + "%"} OR c.email ILIKE ${"%" + query + "%"})`
@@ -66,6 +76,8 @@ export async function getCustomersPage({
       name: string;
       phone: string;
       email: string | null;
+      address?: string | null;
+      notes?: string | null;
       isFavorite: boolean;
       imageUrl: string | null;
       ordersCount: bigint;
@@ -77,6 +89,7 @@ export async function getCustomersPage({
     }[]
   >`
     SELECT
+      ${page === null ? Prisma.sql`c.address, c.notes,` : Prisma.empty}
       c.id, c.name, c.phone, c.email, c."isFavorite", c."imageUrl",
       COALESCE(ord.orders_count, 0)::bigint AS "ordersCount",
       COALESCE(inv.total_purchased, 0)::numeric AS "totalPurchased",
@@ -109,7 +122,7 @@ export async function getCustomersPage({
     ) ord ON ord."customerId" = c.id
     WHERE 1=1 ${searchClause} ${debtClause}
     ORDER BY c."isFavorite" DESC, ${orderByClause}, c."createdAt" DESC
-    LIMIT ${CUSTOMERS_PAGE_SIZE} OFFSET ${(page - 1) * CUSTOMERS_PAGE_SIZE}
+    ${page === null ? Prisma.empty : Prisma.sql`LIMIT ${CUSTOMERS_PAGE_SIZE} OFFSET ${(page - 1) * CUSTOMERS_PAGE_SIZE}`}
   `;
 
   const total = rows.length > 0 ? Number(rows[0].totalCount) : 0;
@@ -120,6 +133,7 @@ export async function getCustomersPage({
       name: row.name,
       phone: row.phone,
       email: row.email,
+      ...(page === null && { address: row.address, notes: row.notes }),
       isFavorite: row.isFavorite,
       imageUrl: row.imageUrl,
       _count: { orders: Number(row.ordersCount) },

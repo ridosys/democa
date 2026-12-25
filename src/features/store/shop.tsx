@@ -1,5 +1,6 @@
 "use client";
 import {
+  Fragment,
   useEffect,
   useState,
   useRef,
@@ -21,6 +22,10 @@ import {
   CreditCard,
   Truck,
   MessageCircle,
+  Phone,
+  Mail,
+  MapPin,
+  Clock,
   Eye,
   Menu,
   Home,
@@ -539,7 +544,7 @@ export function Shop({
                 )}
               </small>
             )}
-            {!open && path === "cart" && (
+            {!open && path === "cart" && !c.hiddenFields.includes("coupon") && (
               <label>
                 {t("coupon")}{" "}
                 <input
@@ -759,14 +764,30 @@ export function Shop({
       </div>
     );
   }
+  const address = local(c.address, l);
+  const hours = local(c.hours, l);
   const contact = (
     <div className="stack contact-info">
-      {c.phone && <a href={"tel:" + c.phone}>{c.phone}</a>}
-      {c.whatsapp && (
-        <a href={"https://wa.me/" + c.whatsapp.replace("+", "")}>WhatsApp</a>
+      {c.phone && (
+        <a href={"tel:" + c.phone}>
+          <Phone size={16} aria-hidden="true" />
+          <bdi dir="ltr">{c.phone}</bdi>
+        </a>
       )}
-      {c.email && <a href={"mailto:" + c.email}>{c.email}</a>}
-      {local(c.address, l)} {local(c.hours, l)}
+      {c.whatsapp && (
+        <a href={"https://wa.me/" + c.whatsapp.replace("+", "")}>
+          <MessageCircle size={16} aria-hidden="true" />
+          <span>WhatsApp · <bdi dir="ltr">{c.whatsapp}</bdi></span>
+        </a>
+      )}
+      {c.email && (
+        <a href={"mailto:" + c.email}>
+          <Mail size={16} aria-hidden="true" />
+          <bdi dir="ltr">{c.email}</bdi>
+        </a>
+      )}
+      {address && <p><MapPin size={16} aria-hidden="true" />{address}</p>}
+      {hours && <p><Clock size={16} aria-hidden="true" />{hours}</p>}
     </div>
   );
   const links = (list: Config["navigation"]) =>
@@ -788,13 +809,18 @@ export function Shop({
     c.email ||
     c.whatsapp ||
     c.social.length ||
-    local(c.address, l) ||
-    local(c.hours, l)
+    address ||
+    hours
   );
   const questions = c.sections
     .filter((x) => x.kind === "faq" && x.visible)
     .flatMap((x) => x.slides)
     .filter((x) => local(x.title, l));
+  const footer = c.footerLayout;
+  const footerStyle = {
+    "--footer-gap": footer.footerGap >= 0 ? footer.footerGap + "px" : undefined,
+    "--footer-padding": footer.footerPadding >= 0 ? footer.footerPadding + "px" : undefined,
+  } as CSSProperties;
   const footerLinks = [
     "about",
     ...(hasContact ? ["contact"] : []),
@@ -928,6 +954,96 @@ export function Shop({
   } as CSSProperties;
   const storeName = local(c.name, l);
   const design = templates[c.template];
+  const footerContent = {
+    showBrands: (
+      <>
+        {footer.showBrands && design.footer === "directory" &&
+          items.some((x) => x.brandSlug) && (
+            <details open>
+              <summary>{t("brands")}</summary>
+              <div>
+                {Array.from(
+                  new Map(
+                    items
+                      .filter((x) => x.brandSlug)
+                      .map((x) => [x.brandSlug, x.brand]),
+                  ),
+                )
+                  .slice(0, 6)
+                  .map(([slug, name]) => (
+                    <Link key={slug} href={"/brands/" + slug}>
+                      {name}
+                    </Link>
+                  ))}
+              </div>
+            </details>
+          )}
+      </>
+    ),
+    showIdentity: (
+      <>
+        {footer.showIdentity && design.footer === "signature" && (
+          <div className="footer-signature">{storeName}</div>
+        )}
+        {footer.showIdentity && (c.footerLogo || c.alternative || c.logo ? (
+          <Image
+            width={s.logoWidth}
+            height={s.logoHeight}
+            className="max-h-16 object-contain"
+            src={c.footerLogo || c.alternative || c.logo}
+            alt={storeName}
+          />
+        ) : (
+          <h3>{storeName}</h3>
+        ))}
+      </>
+    ),
+    showDescription: (
+      <>
+        {footer.showDescription && design.footer === "artisan" && local(c.slogan, l) && (
+          <h3>{local(c.slogan, l)}</h3>
+        )}
+        {footer.showDescription && local(c.description, l) && <p>{local(c.description, l)}</p>}
+      </>
+    ),
+    showContact: (
+      <>
+        {footer.showContact && hasContact && (
+          <section className="footer-contact">
+            <h3>{t("contact")}</h3>
+            {contact}
+            {c.social.length > 0 && social}
+          </section>
+        )}
+      </>
+    ),
+    showCategories: (
+      <>
+        {footer.showCategories && f.categories && categories.length > 0 && (
+          <details open>
+            <summary>{t("categories")}</summary>
+            <div>
+              {categories.slice(0, 6).map(([slug, name]) => (
+                <Link key={slug} href={"/categories/" + slug}>
+                  {name}
+                </Link>
+              ))}
+            </div>
+          </details>
+        )}
+      </>
+    ),
+    showCustomLinks: (
+      <>
+        {footer.showCustomLinks && Array.from(new Set(c.footer.map((x) => x.column))).map((col) => (
+          <details open key={col}>
+            <summary>{col || t("navigation")}</summary>
+            <div>{links(c.footer.filter((x) => x.column === col))}</div>
+          </details>
+        ))}
+      </>
+    ),
+  };
   return (
     <div
       dir={l === "ar" ? "rtl" : "ltr"}
@@ -1051,7 +1167,7 @@ export function Shop({
             {language}
             {f.showPhone && c.phone && <a href={"tel:" + c.phone}>{c.phone}</a>}
             {f.showWhatsApp && c.whatsapp && (
-              <a href={"https://wa.me/" + c.whatsapp.replace("+", "")}>
+              <a href={"https://wa.me/" + c.whatsapp.replace("+", "")} aria-label={`WhatsApp · ${c.whatsapp}`}>
                 <MessageCircle />
               </a>
             )}
@@ -1291,96 +1407,44 @@ export function Shop({
           </section>
         )}
       </main>
-      <footer data-layout={design.footer}>
+      <footer
+        data-layout={design.footer}
+        data-align={footer.footerAlignment === "templateDefault" && footer.footerGap >= 0 ? "center" : footer.footerAlignment}
+        style={footerStyle}
+      >
         <div className="wrap stack">
           <div className="footer-grid">
-            {design.footer === "directory" &&
-              items.some((x) => x.brandSlug) && (
-                <details open>
-                  <summary>{t("brands")}</summary>
-                  <div>
-                    {Array.from(
-                      new Map(
-                        items
-                          .filter((x) => x.brandSlug)
-                          .map((x) => [x.brandSlug, x.brand]),
-                      ),
-                    )
-                      .slice(0, 6)
-                      .map(([slug, name]) => (
-                        <Link key={slug} href={"/brands/" + slug}>
-                          {name}
-                        </Link>
-                      ))}
-                  </div>
-                </details>
-              )}
-            {design.footer === "signature" && (
-              <div className="footer-signature">{storeName}</div>
-            )}
-            {c.footerLogo || c.alternative || c.logo ? (
-              <Image
-                width={s.logoWidth}
-                height={s.logoHeight}
-                className="max-h-16 object-contain"
-                src={c.footerLogo || c.alternative || c.logo}
-                alt={storeName}
-              />
-            ) : (
-              <h3>{storeName}</h3>
-            )}
-            {design.footer === "artisan" && local(c.slogan, l) && (
-              <h3>{local(c.slogan, l)}</h3>
-            )}
-            {local(c.description, l) && <p>{local(c.description, l)}</p>}
-            {contact}
-            {f.categories && categories.length > 0 && (
-              <details open>
-                <summary>{t("categories")}</summary>
-                <div>
-                  {categories.slice(0, 6).map(([slug, name]) => (
-                    <Link key={slug} href={"/categories/" + slug}>
-                      {name}
-                    </Link>
-                  ))}
-                </div>
-              </details>
-            )}
-            {Array.from(new Set(c.footer.map((x) => x.column))).map((col) => (
-              <details open key={col}>
-                <summary>{col || t("navigation")}</summary>
-                <div>{links(c.footer.filter((x) => x.column === col))}</div>
-              </details>
+            {footer.footerOrder.map((column) => (
+              <Fragment key={column}>{footerContent[column]}</Fragment>
             ))}
           </div>
           <nav>
-            {footerLinks.map((x) => (
+            {footer.showBottomLinks && footerLinks.map((x) => (
               <a key={x} href={"/" + x}>
                 {t(x === "track-order" ? "track" : x)}
               </a>
             ))}
-            {c.pages
+            {footer.showBottomLinks && c.pages
               .filter(
                 (x) =>
                   ["privacy", "returns", "shipping", "terms"].includes(
                     x.slug,
-                  ) && !c.footer.some((f) => f.href === "/pages/" + x.slug),
+                  ) && (!footer.showCustomLinks || !c.footer.some((f) => f.href === "/pages/" + x.slug)),
               )
               .map((x) => (
                 <Link key={x.slug} href={"/pages/" + x.slug}>
                   {local(x.title, l)}
                 </Link>
               ))}
-            {social}
-            {language}
-            {f.paymentIcons && (
+            {footer.showLanguage && language}
+            {footer.showPayments && f.paymentIcons && (
               <>
                 {c.methods.bank.enabled && <CreditCard />}
                 {c.methods.cod.enabled && <Truck />}
               </>
             )}
           </nav>
-          {f.paymentIcons && (
+          {footer.showPayments && f.paymentIcons && (
             <small>
               {(["cod", "bank", "pickup"] as const)
                 .filter((k) => c.methods[k].enabled)
@@ -1388,7 +1452,7 @@ export function Shop({
                 .join(" · ")}
             </small>
           )}
-          {local(c.copyright, l)}
+          {footer.showCopyright && local(c.copyright, l)}
         </div>
       </footer>
       {f.bottomNav && !product && path !== "checkout" && path !== "cart" && (

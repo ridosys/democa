@@ -1137,7 +1137,7 @@
   background: var(--primary);
 }
 .storefront footer {
-  padding-block: clamp(28px, 4cqi, 66px);
+  padding-block: var(--footer-padding, clamp(28px, 4cqi, 66px));
 }
 .storefront .footer-grid {
   display: grid;
@@ -1329,7 +1329,7 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
   .storefront[data-bottom="true"] footer {
-    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+    padding-bottom: calc(76px + env(safe-area-inset-bottom) + var(--footer-padding, 0px));
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1368,6 +1368,22 @@
   }
 }
 .storefront .content > section:empty,
+.storefront .footer-contact,
+.storefront .contact-info {
+  display: grid;
+  gap: 0.75em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.storefront .contact-info > :is(a, p) {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  margin: 0;
+}
+.storefront .contact-info svg {
+  flex: none;
+}
 .storefront .contact-info:empty {
   display: none;
 }
@@ -1478,7 +1494,7 @@
 .storefront .campaign {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--gap);
+  gap: var(--banner-gap, var(--gap));
   min-width: 0;
   isolation: isolate;
 }
@@ -1682,7 +1698,7 @@
 .storefront .satellites {
   display: grid;
   grid-auto-rows: 1fr;
-  gap: var(--gap);
+  gap: var(--side-card-gap, var(--gap));
   min-width: 0;
 }
 .storefront .satellites a {
@@ -2226,7 +2242,7 @@
     font-size: 0.8em;
   }
   .storefront .satellites {
-    gap: 8px;
+    gap: var(--side-card-gap, 8px);
   }
   .storefront .satellites span {
     gap: 3px;
@@ -2736,4 +2752,26 @@ dialog.template-window {
   .storefront .checkout-layout .basket .line {
     gap: 5px;
   }
+}
+
+.storefront footer :is(.footer-grid, nav):empty {
+  display: none;
+}
+.storefront footer .footer-grid:empty + nav {
+  border-top: 0;
+  padding-top: 0;
+}
+.storefront footer:not([data-align="templateDefault"]) .footer-grid {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: flex-start;
+  justify-content: var(--footer-justify, center);
+  gap: min(var(--footer-gap, var(--gap)), 40px) var(--footer-gap, var(--gap));
+}
+.storefront footer[data-align="start"] { --footer-justify: flex-start; }
+.storefront footer[data-align="end"] { --footer-justify: flex-end; }
+.storefront footer[data-align="spread"] { --footer-justify: space-between; }
+.storefront footer .footer-grid > * {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }

@@ -19,8 +19,8 @@ import {
   bannerKinds,
   blank,
   block,
-  checkoutFields,
   choices,
+  footerAlignments,
   layouts,
   arrangements,
   keys,
@@ -55,11 +55,12 @@ const newRow: Record<string, () => unknown> = {
 const newLink = () => ({ label: blank(), href: "", column: "", parent: "" });
 const options: Record<string, readonly string[]> = {
   ...choices,
+  footerAlignment: footerAlignments,
   layout: layouts,
   arrangement: arrangements,
   vertical: ["start", "center", "end"],
   effect: ["fade", "slide", "none"],
-  kind: types,
+  kind: types.filter(kind => kind !== "newsletter"),
   align: ["start", "center", "end"],
   position: ["left", "center", "right", "top", "bottom"],
   fit: ["cover", "contain"],
@@ -67,6 +68,10 @@ const options: Record<string, readonly string[]> = {
 };
 const limits: Record<string, number[]> = {
   ...ranges,
+  footerGap: [-1, -1, 160],
+  footerPadding: [-1, -1, 120],
+  bannerGap: [-1, -1, 160],
+  sideCardGap: [-1, -1, 160],
   mobileHeight: [380, 180, 800],
   copyWidth: [90, 25, 100],
   imageWidth: [50, 30, 70],
@@ -199,14 +204,11 @@ export function Fields({
       );
     }
     if (Array.isArray(v)) {
-      if (k === "items" || k === "related" || k === "required") {
-        const list =
-          k === "required"
-            ? checkoutFields.map((id) => ({ id, title: t(id) }))
-            : products;
+      const ordering = k === "footerOrder";
+      if (k === "items" || k === "related") {
         return (
           <div className="max-h-48 overflow-y-auto">
-            {list.map((p) => (
+            {products.map((p) => (
               <label key={p.id} className="flex items-center gap-2 py-1">
                 <input
                   type="checkbox"
@@ -229,7 +231,7 @@ export function Fields({
         <div className="space-y-2">
           {v.map((row, i) => (
             <div
-              key={i}
+              key={ordering ? row : i}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault();
@@ -253,7 +255,7 @@ export function Fields({
                   <GripVertical size={16} />
                 </span>
                 <strong className="flex-1">
-                  {row?.kind ? t(row.kind) : i + 1}
+                  {ordering ? t(row) : row?.kind ? t(row.kind) : i + 1}
                 </strong>
                 {(
                   [
@@ -287,7 +289,7 @@ export function Fields({
                       k === "slides" && v.length === 1,
                     ],
                   ] as const
-                ).map(([key, Icon, run, disabled]) => (
+                ).slice(0, ordering ? 2 : 4).map(([key, Icon, run, disabled]) => (
                   <button
                     type="button"
                     key={key}
@@ -335,7 +337,7 @@ export function Fields({
                     ))}
                   </div>
                 ))}
-              {k === "gallery" ? (
+              {ordering ? null : k === "gallery" ? (
                 field(
                   k,
                   row,
@@ -360,7 +362,7 @@ export function Fields({
           <button
             type="button"
             className="rounded border px-3 py-2 font-semibold text-primary"
-            hidden={
+            hidden={ordering || (
               k === "slides" &&
               ![
                 ...bannerKinds,
@@ -368,7 +370,7 @@ export function Fields({
                 "testimonials",
                 "benefits",
                 "text",
-              ].includes(String(data.kind))
+              ].includes(String(data.kind)))
             }
             onClick={() => set([...v, (newRow[k] || newLink)()])}
           >

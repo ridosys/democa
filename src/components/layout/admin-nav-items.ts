@@ -1,4 +1,5 @@
 import {
+  Bike,
   Landmark,
   LayoutDashboard,
   Package,
@@ -89,7 +90,16 @@ export function getAdminNavGroups(
     },
     {
       label: t.settings.business.features.ECOMMERCE.label,
-      items: [{href:"/dashboard/ecommerce", label:t.settings.business.features.ECOMMERCE.label, icon:Store, badgeKey:"onlineOrders", permission:"ECOMMERCE_VIEW",requiredFeature:"ECOMMERCE"}],
+      items: [
+        {
+          href: "/dashboard/ecommerce",
+          label: t.settings.business.features.ECOMMERCE.label,
+          icon: Store,
+          badgeKey: "onlineOrders",
+          permission: "ECOMMERCE_VIEW",
+          requiredFeature: "ECOMMERCE",
+        },
+      ],
     },
     {
       label: t.admin.groups.catalog,
@@ -130,6 +140,12 @@ export function getAdminNavGroups(
           icon: ShoppingCart,
           badgeKey: "pendingOrders",
           permission: "ORDERS_VIEW",
+        },
+        {
+          href: "/dashboard/couriers",
+          label: t.admin.couriers,
+          icon: Bike,
+          permission: "ORDERS_MANAGE",
         },
         {
           href: "/dashboard/tables",

@@ -36,7 +36,7 @@ export function DataTableSearch({ placeholder }: { placeholder?: string }) {
   }, [value]);
 
   return (
-    <div className="relative w-full min-w-0 max-w-md">
+    <div className="relative w-full min-w-0 max-w-sm">
       {isPending ? (
         <Loader2 className="pointer-events-none absolute inset-e-2.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
       ) : (

@@ -1,6 +1,6 @@
 import { ReceiptLine, ReceiptRule } from "@/components/shared/receipt-parts";
 import { BoldGrandTotal } from "@/components/shared/receipt-style-parts";
-import { formatCurrency } from "@/lib/currency";
+import { CURRENCY_LABEL, formatCurrency } from "@/lib/currency";
 import type { ReceiptStyle } from "@/lib/receipt-style";
 
 /**
@@ -10,6 +10,7 @@ import type { ReceiptStyle } from "@/lib/receipt-style";
  * it with sample amounts.
  */
 export function InvoiceTotalsLines({
+  sheet = false,
   style,
   lang,
   labels,
@@ -18,6 +19,7 @@ export function InvoiceTotalsLines({
   previousDebts,
   grandTotal,
 }: {
+  sheet?: boolean;
   style: ReceiptStyle;
   lang: "ar" | "en" | "fr";
   labels: { total: string; previousPayment: string; previousDebts: string; grandTotal: string };
@@ -27,6 +29,20 @@ export function InvoiceTotalsLines({
   previousDebts: number | null;
   grandTotal: number;
 }) {
+  if (sheet) {
+    const amount = (value: number) => <><bdi dir="ltr">{value.toFixed(2)}</bdi> {CURRENCY_LABEL[lang]}</>;
+    return (
+      <div className="mt-[0.65em]">
+        <p>{labels.total}: {amount(itemsTotal)}</p>
+        {previousPayment !== null && <p className="mt-[0.35em]">{labels.previousPayment}: {amount(previousPayment)}</p>}
+        {previousDebts !== null && <p className="mt-[0.35em]">{labels.previousDebts}: {amount(previousDebts)}</p>}
+        <div className="sheet-grand-total">
+          <span>{labels.grandTotal}</span>
+          <span>{amount(grandTotal)}</span>
+        </div>
+      </div>
+    );
+  }
   const money = (value: number) => formatCurrency(value, lang, false);
   const lines = (
     <>

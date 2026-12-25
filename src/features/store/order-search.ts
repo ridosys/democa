@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { buyerPhone } from "./transactions";
+import { trackingCodePattern } from "./tracking-code";
+import { buyerPhone, hash } from "./transactions";
 
 export async function orderFilter(
   query: string,
@@ -22,6 +23,8 @@ export async function orderFilter(
     ...scope,
     OR: [
       { order: { orderNumber: contains } },
+      { tracking: contains },
+      ...(trackingCodePattern.test(term) ? [{ tokenHash: hash(term) }] : []),
       { order: { customerName: contains } },
       { order: { customerPhone: { contains: phone || literal } } },
       { coupon: { code: contains } },

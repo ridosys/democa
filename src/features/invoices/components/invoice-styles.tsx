@@ -1,3 +1,4 @@
+import { InvoiceSheet } from "./invoice-sheet";
 import { CalendarDays, CreditCard, Hash, Phone, ShoppingBag, UserRound } from "lucide-react";
 import {
   ReceiptBrand,
@@ -54,7 +55,8 @@ function summary(doc: InvoiceDoc) {
   };
 }
 
-export function InvoiceBody({ style, ...props }: InvoiceBodyProps & { style: ReceiptStyle }) {
+export function InvoiceBody({ style, sheet, ...props }: InvoiceBodyProps & { style: ReceiptStyle; sheet?: boolean }) {
+  if (sheet) return <InvoiceSheet {...props} />;
   switch (style) {
     case "bold":
       return <BoldInvoice {...props} />;

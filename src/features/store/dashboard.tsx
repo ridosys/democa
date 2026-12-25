@@ -1,31 +1,25 @@
+import { StoreRevenueChart } from "./revenue-chart";
+import { allowed, storeAccess } from "./store-access";
+import { CourierList, Assignment } from "./couriers";
+import { canAssign } from "./delivery";
 import Link from "next/link";
 import Form from "next/form";
 import { EditOnlineProducts, OnlinePayment } from "./order-changes";
 import { PaymentHistory } from "@/features/invoices/components/payment-history";
-import { PendingOnlineBadge, PendingOnlineTotal } from "./order-notifications";
+import { PendingOnlineTotal } from "./order-notifications";
+import { receiptCode, trackingCodePattern } from "./tracking-code";
+import { hash } from "./transactions";
 import { orderFilter } from "./order-search";
 import { notFound, redirect } from "next/navigation";
 import {
-  Store,
-  Paintbrush,
-  House,
-  Package,
-  ShoppingCart,
-  Menu,
-  Truck,
-  Wallet,
-  TicketPercent,
-  Files,
-  Search,
-  Settings,
+  ChartColumn,
+  ShoppingBag,
+  Trophy,
   ExternalLink,
   Eye,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { requirePageAccess, getEffectivePermissions } from "@/lib/permissions";
-import { auth } from "@/lib/auth";
-import { requireFeature } from "@/lib/features";
-import { getLocale, getDictionary } from "@/i18n/server";
+import { getLocale } from "@/i18n/server";
 import { getSystemSettings } from "@/features/settings/queries";
 import { Card } from "@/components/ui/card";
 import {
@@ -42,32 +36,8 @@ import { bestIds, catalog, visible } from "./service";
 import { Editor } from "./editor";
 import { Listings, Coupons, OrderTools, OrderDetails } from "./management";
 import { transitions, expire } from "./transactions";
-import type { PermissionKey } from "@/lib/permission-modules";
 import type { Prisma } from "@/generated/prisma/client";
 
-const icons = [
-  Store,
-  Paintbrush,
-  House,
-  Package,
-  ShoppingCart,
-  Menu,
-  Truck,
-  Wallet,
-  TicketPercent,
-  Files,
-  Search,
-  Settings,
-];
-export function allowed(tab: Tab, can: (p: PermissionKey) => boolean) {
-  if (!can("ECOMMERCE_VIEW")) return false;
-  if (tab === "overview") return true;
-  if (tab === "orders") return can("ORDERS_VIEW");
-  if (!can("ECOMMERCE_MANAGE")) return false;
-  if (tab === "products" || tab === "discounts")
-    return can("PRODUCTS_VIEW") && can("PRODUCTS_MANAGE");
-  return true;
-}
 type Props = {
   params: Promise<{ section?: string[] }>;
   searchParams: Promise<{
@@ -77,23 +47,35 @@ type Props = {
     pending?: string;
   }>;
 };
+// Use the order reference in browser history when searching by private receipt.
+async function searchOnlineOrders(form: FormData) {
+  "use server";
+  const can = await storeAccess();
+  if (!allowed("orders", can)) redirect("/dashboard/access-denied");
+  const term = String(form.get("q") ?? "").trim().slice(0, 180);
+  const match = trackingCodePattern.test(term)
+    ? await prisma.webOrder.findUnique({
+        where: { tokenHash: hash(term) },
+        select: { order: { select: { orderNumber: true } } },
+      })
+    : null;
+  const params = new URLSearchParams({ q: match?.order.orderNumber ?? term });
+  if (form.get("pending") === "1") params.set("pending", "1");
+  const coupon = String(form.get("coupon") ?? "").slice(0, 40);
+  if (coupon) params.set("coupon", coupon);
+  redirect(path + "/orders?" + params);
+}
+
 export default async function StoreDashboard({ params, searchParams }: Props) {
-  await requireFeature("ECOMMERCE");
-  await requirePageAccess("ECOMMERCE_VIEW");
+  const can = await storeAccess();
   const { section = [] } = await params;
   const tab = tabs.find((x) => x === (section[0] || "overview"));
   if (!tab || section.length > 1) notFound();
-  const session = await auth();
-  if (!session?.user) redirect("/login");
-  const [permissions, locale, dictionary, settings, row] = await Promise.all([
-    getEffectivePermissions(session.user.id),
+  const [locale, settings, row] = await Promise.all([
     getLocale(),
-    getDictionary(),
     getSystemSettings(),
     prisma.store.findUnique({ where: { id: "main" } }),
   ]);
-  const can = (p: PermissionKey) =>
-    permissions === "full" || permissions.has(p);
   if (!allowed(tab, can)) redirect("/dashboard/access-denied");
   const t = translator(locale),
     draft = row ? config.parse(row.draft) : initial(settings.appName),
@@ -105,7 +87,7 @@ export default async function StoreDashboard({ params, searchParams }: Props) {
     ),
     q = String(paramsQuery.q || "")
       .trim()
-      .slice(0, 120);
+      .slice(0, tab === "orders" ? 180 : 120);
   const coupon =
     tab === "orders"
       ? String(paramsQuery.coupon || "")
@@ -148,6 +130,13 @@ export default async function StoreDashboard({ params, searchParams }: Props) {
     );
   }
   async function content(tab: Tab) {
+    if (tab === "couriers") {
+      const couriers = await prisma.courier.findMany({
+        orderBy: { name: "asc" },
+        select: { id: true, name: true, phone: true, email: true, address: true, notes: true, accessKey: true },
+      });
+      return <CourierList couriers={couriers} />;
+    }
     if (tab === "products") {
       const tier = row?.live ? config.parse(row.live).tier : draft.tier;
       const now = new Date();
@@ -364,6 +353,9 @@ export default async function StoreDashboard({ params, searchParams }: Props) {
         },
       });
       const manage = can("ECOMMERCE_MANAGE") && can("ORDERS_MANAGE");
+      const couriers = manage ? await prisma.courier.findMany({
+        orderBy: { name: "asc" }, select: { id: true, name: true, phone: true },
+      }) : [];
       return (
         <div className="space-y-3">
           {pendingOnly && (
@@ -392,9 +384,8 @@ export default async function StoreDashboard({ params, searchParams }: Props) {
               )}
             </div>
           )}
-          <Form
-            action={path + "/orders"}
-            scroll={false}
+          <form
+            action={searchOnlineOrders}
             role="search"
             className="flex items-center gap-2"
           >
@@ -404,7 +395,7 @@ export default async function StoreDashboard({ params, searchParams }: Props) {
               key={JSON.stringify([q, coupon])}
               type="search"
               name="q"
-              maxLength={120}
+              maxLength={180}
               className="min-w-0 flex-1 rounded-md border bg-card px-3 py-2"
               defaultValue={q}
               aria-label={t("searchOrders")}
@@ -425,7 +416,7 @@ export default async function StoreDashboard({ params, searchParams }: Props) {
                 {t("clear")}
               </Link>
             )}
-          </Form>
+          </form>
           <datalist id="store-carriers">
             {(row?.live ? config.parse(row.live) : draft).carriers
               .split(/[,،\n]/)
@@ -438,6 +429,9 @@ export default async function StoreDashboard({ params, searchParams }: Props) {
           {rows.slice(0, 30).map((w) => {
             const o = w.order,
               a = w.address as Record<string, string>;
+            const receipt = manage
+              ? receiptCode(process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET, w.fingerprint, w.tokenHash)
+              : null;
             const canPay =
               manage &&
               can("INVOICES_VIEW") &&
@@ -536,6 +530,12 @@ export default async function StoreDashboard({ params, searchParams }: Props) {
                     {o.notes && (
                       <span>
                         {t("notes")} · {o.notes}
+                      </span>
+                    )}
+                    {receipt && (
+                      <span className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-lg bg-primary/5 px-2 py-1 text-sm">
+                        {t("token")}
+                        <bdi dir="ltr" className="select-all break-all font-mono font-semibold text-primary">{receipt}</bdi>
                       </span>
                     )}
                     {w.carrier && (
@@ -670,47 +670,6 @@ export default async function StoreDashboard({ params, searchParams }: Props) {
                       <bdi>{a.shippingBeforeCoupon} MAD</bdi>
                     </p>
                   )}
-                  <div className="flex flex-wrap gap-2">
-                    {manage &&
-                      can("PRODUCTS_VIEW") &&
-                      !o.invoice &&
-                      !w.consumedAt &&
-                      !w.releasedAt &&
-                      ["PENDING", "CONFIRMED", "PREPARING"].includes(
-                        w.stage,
-                      ) && (
-                        <EditOnlineProducts
-                          key={base.version}
-                          {...base}
-                          initial={o.items.map((i) => ({
-                            id: i.productId,
-                            title: i.onlineName || "",
-                            price: i.price.toFixed(2),
-                            quantity: i.quantity.toNumber(),
-                            variant: i.options
-                              .map((v) => v.optionName)
-                              .join(" · "),
-                            options: i.options.flatMap((v) =>
-                              v.optionId ? [v.optionId] : [],
-                            ),
-                          }))}
-                          notes={o.notes || ""}
-                          total={o.total.toFixed(2)}
-                        />
-                      )}
-                    {canPay && remaining.gt(0) && (
-                      <OnlinePayment
-                        key={base.version + remaining.toString()}
-                        {...base}
-                        invoiceId={o.invoice?.id ?? null}
-                        expectedPaid={
-                          o.invoice?.paidAmount.toFixed(2) ?? "0.00"
-                        }
-                        remaining={remaining.toFixed(2)}
-                        bank={w.payment === "bank"}
-                      />
-                    )}
-                  </div>
                   {canPay && !!o.invoice?.payments?.length && (
                     <PaymentHistory
                       payments={o.invoice.payments.map((p) => ({
@@ -719,8 +678,14 @@ export default async function StoreDashboard({ params, searchParams }: Props) {
                       }))}
                     />
                   )}
+                  {manage && canAssign(w.stage, a.delivery) && (
+                    <Assignment key={w.courierId || "none"} orderId={w.orderId}
+                      current={w.courierId} pending={w.stage === "PENDING"}
+                      couriers={couriers} locale={locale} />
+                  )}
                   {manage && (
                     <OrderTools
+                      receipt={receipt}
                       id={w.orderId}
                       stages={transitions[w.stage].filter((x) =>
                         x === "RETURNED"
@@ -750,7 +715,47 @@ export default async function StoreDashboard({ params, searchParams }: Props) {
                       editable={
                         !!transitions[w.stage].length && w.stage !== "DELIVERED"
                       }
-                    />
+                    >
+                      {manage &&
+                        can("PRODUCTS_VIEW") &&
+                        !o.invoice &&
+                        !w.consumedAt &&
+                        !w.releasedAt &&
+                        ["PENDING", "CONFIRMED", "PREPARING"].includes(
+                          w.stage,
+                        ) && (
+                          <EditOnlineProducts
+                            key={base.version}
+                            {...base}
+                            initial={o.items.map((i) => ({
+                              id: i.productId,
+                              title: i.onlineName || "",
+                              price: i.price.toFixed(2),
+                              quantity: i.quantity.toNumber(),
+                              variant: i.options
+                                .map((v) => v.optionName)
+                                .join(" · "),
+                              options: i.options.flatMap((v) =>
+                                v.optionId ? [v.optionId] : [],
+                              ),
+                            }))}
+                            notes={o.notes || ""}
+                            total={o.total.toFixed(2)}
+                          />
+                        )}
+                      {canPay && remaining.gt(0) && (
+                        <OnlinePayment
+                          key={base.version + remaining.toString()}
+                          {...base}
+                          invoiceId={o.invoice?.id ?? null}
+                          expectedPaid={
+                            o.invoice?.paidAmount.toFixed(2) ?? "0.00"
+                          }
+                          remaining={remaining.toFixed(2)}
+                          bank={w.payment === "bank"}
+                        />
+                      )}
+                    </OrderTools>
                   )}
                   {o.invoice && can("INVOICES_VIEW") && (
                     <div className="flex gap-4 text-primary">
@@ -822,8 +827,8 @@ export default async function StoreDashboard({ params, searchParams }: Props) {
           ? prisma.order.findMany({
               where,
               orderBy: { createdAt: "desc" },
-              take: 6,
-              select: { id: true, orderNumber: true, total: true },
+              take: 5,
+              select: { id: true, orderNumber: true, total: true, createdAt: true },
             })
           : [],
         finance
@@ -836,7 +841,15 @@ export default async function StoreDashboard({ params, searchParams }: Props) {
         finance
           ? prisma.$queryRaw<
               { day: string; amount: number }[]
-            >`SELECT to_char(i."createdAt",'YYYY-MM-DD') AS "day", SUM(i."paidAmount")::float8 AS "amount" FROM "Invoice" i JOIN "Order" o ON o.id=i."orderId" WHERE o.source='ECOMMERCE' AND i."createdAt">CURRENT_DATE-30 GROUP BY 1 ORDER BY 1`
+            >`WITH daily AS (
+              SELECT i."createdAt"::date AS day, SUM(i."paidAmount")::float8 AS amount
+              FROM "Invoice" i JOIN "Order" o ON o.id=i."orderId"
+              WHERE o.source='ECOMMERCE' AND i."createdAt" >= CURRENT_DATE - 29
+              GROUP BY 1
+            )
+            SELECT to_char(d.day, 'YYYY-MM-DD') AS day, COALESCE(daily.amount, 0) AS amount
+            FROM (SELECT CURRENT_DATE - n AS day FROM generate_series(0, 29) AS n) d
+            LEFT JOIN daily USING (day) ORDER BY d.day`
           : [],
         view
           ? prisma.orderItem.groupBy({
@@ -844,7 +857,7 @@ export default async function StoreDashboard({ params, searchParams }: Props) {
               where: { order: { ...where, status: "COMPLETED" } },
               _sum: { quantity: true },
               orderBy: { _sum: { quantity: "desc" } },
-              take: 6,
+              take: 5,
             })
           : [],
       ]);
@@ -912,52 +925,70 @@ export default async function StoreDashboard({ params, searchParams }: Props) {
           ))}
         </div>
         {finance && (
-          <Card className="p-4">
-            <strong>{t("revenue")} · 30d</strong>
-            {!trend.length ? (
-              t("empty")
+          <Card className="p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 text-base font-bold">
+                <ChartColumn className="size-5 text-primary" />
+                {t("revenue")}
+                <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
+                  {t("lastMonthDays")}
+                </span>
+              </h2>
+              <bdi className="text-xl font-bold tabular-nums">
+                {trend.reduce((sum, row) => sum + row.amount, 0).toFixed(2)} MAD
+              </bdi>
+            </div>
+            {trend.some((row) => row.amount !== 0) ? (
+              <StoreRevenueChart data={trend} />
             ) : (
-              <div className="flex h-40 items-end gap-2">
-                {trend.map((r) => (
-                  <div
-                    key={r.day}
-                    title={r.day + " · " + r.amount + " MAD"}
-                    className="min-w-1 flex-1 rounded-t bg-blue-500"
-                    style={{
-                      height:
-                        Math.max(
-                          2,
-                          (100 * r.amount) /
-                            Math.max(1, ...trend.map((x) => x.amount)),
-                        ) + "%",
-                    }}
-                  />
-                ))}
-              </div>
+              <p className="py-8 text-center text-muted-foreground">{t("empty")}</p>
             )}
           </Card>
         )}
         {view && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Card className="p-4">
-              <strong>{t("recent")}</strong>
-              {!recent.length && t("noOrders")}
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card className="min-w-0 gap-0 py-0">
+              <h2 className="flex items-center gap-2 border-b p-5 text-base font-bold">
+                <ShoppingBag className="size-5 text-primary" />{t("recent")}
+              </h2>
+              {!recent.length && <p className="p-5 text-muted-foreground">{t("noOrders")}</p>}
               {recent.map((o) => (
                 <Link
                   key={o.id}
                   href={path + "/orders?q=" + encodeURIComponent(o.orderNumber)}
+                  className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3 transition-colors last:border-0 hover:bg-muted/60 focus-visible:bg-muted"
                 >
-                  {o.orderNumber} · {o.total.toFixed(2)} MAD
+                  <span className="grid gap-1">
+                    <bdi className="text-xs font-semibold text-primary sm:text-sm">{o.orderNumber}</bdi>
+                    <time className="text-xs text-muted-foreground" dateTime={o.createdAt.toISOString()}>
+                      {when.format(o.createdAt)}
+                    </time>
+                  </span>
+                  <bdi className="font-semibold tabular-nums">{o.total.toFixed(2)} MAD</bdi>
                 </Link>
               ))}
             </Card>
-            <Card className="p-4">
-              <strong>{t("best")}</strong>
-              {!best.length && t("empty")}
-              {best.map((x) => (
-                <p key={x.onlineName}>
-                  {x.onlineName} · {Number(x._sum.quantity)}
-                </p>
+            <Card className="min-w-0 gap-0 py-0">
+              <h2 className="flex items-center gap-2 border-b p-5 text-base font-bold">
+                <Trophy className="size-5 text-amber-500" />{t("best")}
+              </h2>
+              {!best.length && <p className="p-5 text-muted-foreground">{t("empty")}</p>}
+              {best.map((x, i) => (
+                <div key={x.onlineName} className="flex items-center gap-3 border-b px-5 py-4 last:border-0">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 font-bold text-primary">
+                    {i + 1}
+                  </span>
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="flex justify-between gap-3 font-semibold">
+                      <bdi className="break-words">{x.onlineName}</bdi>
+                      <span className="tabular-nums">{Number(x._sum.quantity)}</span>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                      <div className="h-full rounded-full bg-primary"
+                        style={{ width: 100 * Number(x._sum.quantity) / Math.max(1, Number(best[0]._sum.quantity)) + "%" }} />
+                    </div>
+                  </div>
+                </div>
               ))}
             </Card>
           </div>
@@ -965,31 +996,5 @@ export default async function StoreDashboard({ params, searchParams }: Props) {
       </>
     );
   }
-  return (
-    <div className="space-y-5">
-      <h1 className="text-2xl font-semibold">
-        {dictionary.settings.business.features.ECOMMERCE.label}
-      </h1>
-      <nav className="flex gap-3 overflow-x-auto border-b [scrollbar-width:none]">
-        {tabs.map((x, i) => {
-          if (!allowed(x, can)) return null;
-          const Icon = icons[i];
-          return (
-            <Link
-              key={x}
-              prefetch={false}
-              aria-current={x === tab ? "page" : undefined}
-              className="flex items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-2 py-3 text-sm hover:text-primary aria-[current=page]:border-primary aria-[current=page]:font-bold aria-[current=page]:text-primary"
-              href={path + (i ? "/" + x : "")}
-            >
-              <Icon size={16} />
-              {t(x)}
-              {x === "orders" && <PendingOnlineBadge />}
-            </Link>
-          );
-        })}
-      </nav>
-      {await content(tab)}
-    </div>
-  );
+  return <div className="space-y-5">{await content(tab)}</div>;
 }

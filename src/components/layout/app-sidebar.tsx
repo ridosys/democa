@@ -154,21 +154,24 @@ export function AppSidebar({
     unpaidInvoices,
   };
 
+  const activeHref = adminNavGroups
+    .flatMap((group) => group.items)
+    .map((item) => item.href)
+    .filter((href) => pathname === href || (href !== "/dashboard" && pathname.startsWith(href + "/")))
+    .sort((a, b) => b.length - a.length)[0];
   function isItemActive(href: string) {
-    return href === "/dashboard"
-      ? pathname === "/dashboard"
-      : pathname.startsWith(href);
+    return href === activeHref;
   }
 
   return (
     <Sidebar side={direction === "rtl" ? "right" : "left"} collapsible="icon">
-      <SidebarHeader className="border-b border-sidebar-border">
+      <SidebarHeader>
         <Link
           href="/dashboard"
           onClick={() => setOpenMobile(false)}
-          className="flex items-center gap-3 rounded-lg px-2 py-2 outline-hidden transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          className="flex items-center justify-between gap-3 rounded-lg px-2 py-2 outline-hidden transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
-          <BrandMark size="lg" logoUrl={logoUrl} />
+          <BrandMark className="order-last" size="lg" logoUrl={logoUrl} />
           <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
             <span className="truncate text-base font-bold tracking-tight">
               {appName}
@@ -179,7 +182,7 @@ export function AppSidebar({
           </div>
         </Link>
       </SidebarHeader>
-      <SidebarContent className="gap-1">
+      <SidebarContent className="gap-0">
         {adminNavGroups.map((group, groupIndex) => {
           const menu = (
             <SidebarMenu className="gap-0.5">
@@ -195,7 +198,7 @@ export function AppSidebar({
                       isActive={isActive}
                       tooltip={item.label}
                       className={cn(
-                        "rounded-lg data-active:bg-primary data-active:font-semibold data-active:text-primary-foreground data-active:shadow-none data-active:hover:bg-primary data-active:hover:text-primary-foreground",
+                        "h-9 rounded-xl data-active:bg-primary data-active:font-semibold data-active:text-primary-foreground data-active:shadow-none data-active:hover:bg-primary data-active:hover:text-primary-foreground",
                       )}
                       render={
                         <Link
@@ -231,7 +234,7 @@ export function AppSidebar({
 
           // The first group (dashboard overview link) has no label — nothing
           // to collapse, just render it plainly.
-          if (!group.label || (group.items.length === 1 && group.items[0].label === group.label)) {
+          if (!group.label || group.items[0].label === group.label) {
             return (
               <SidebarGroup key={groupIndex}>
                 <SidebarGroupContent>{menu}</SidebarGroupContent>

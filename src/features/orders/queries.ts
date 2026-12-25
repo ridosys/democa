@@ -60,10 +60,18 @@ export async function getOrdersPage({
   return { items, total, pageSize: ORDERS_PAGE_SIZE };
 }
 
+export function getCourierOptions() {
+  return prisma.courier.findMany({
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, phone: true },
+  });
+}
+
 export async function getOrderById(id: string) {
   return prisma.order.findUnique({
     where: { id },
     include: {
+      staffDelivery: { select: { courierId: true, stage: true, courier: { select: { name: true } } } },
       items: {
         include: {
           product: {

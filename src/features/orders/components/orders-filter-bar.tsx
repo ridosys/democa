@@ -43,8 +43,8 @@ export function OrdersFilterBar({storeEnabled=false}:{storeEnabled?:boolean}) {
   };
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end lg:flex-wrap lg:items-center justify-center items-center">
-      <select className="h-10 rounded border bg-card px-2 text-sm" disabled={isPending} value={searchParams.get("source")??""} aria-label={t.admin.orders} onChange={e=>updateParam("source",e.target.value)}>
+    <div className="grid grid-cols-2 items-end justify-center gap-3 sm:flex sm:flex-wrap">
+      <select className="h-10 min-w-0 rounded-lg border border-input bg-background px-2 text-sm shadow-xs" disabled={isPending} value={searchParams.get("source")??""} aria-label={t.admin.orders} onChange={e=>updateParam("source",e.target.value)}>
         <option value="">{t.admin.orders}</option><option value="STAFF">{t.admin.dashboard}</option><option value="QR">QR</option>{storeEnabled&&<option value="ECOMMERCE">{t.settings.business.features.ECOMMERCE.label}</option>}
       </select>
       <div className="flex min-w-0 flex-col gap-1.5 sm:w-44 sm:shrink-0">
@@ -96,7 +96,7 @@ export function OrdersFilterBar({storeEnabled=false}:{storeEnabled?:boolean}) {
           onChange={(event) => updateParam("to", event.target.value)}
         />
       </div>
-      <div className="flex min-w-0 flex-col gap-1.5 sm:w-40 sm:shrink-0">
+      <div className="col-span-2 flex min-w-0 flex-col gap-1.5 sm:w-40 sm:shrink-0">
         <Label className="text-xs text-muted-foreground">
           {t.orders.invoiceFilterLabel}
         </Label>

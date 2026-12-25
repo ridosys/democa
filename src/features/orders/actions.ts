@@ -439,6 +439,10 @@ export async function createOrder(
   const parsed = createOrderSchema.safeParse(input);
   if (!parsed.success) return { error: t.orders.validationError };
 
+  if (parsed.data.courierId && (parsed.data.source !== "STAFF" ||
+      parsed.data.type !== "RETAIL" || !parsed.data.customerId)) {
+    return { error: t.orders.validationError };
+  }
   if (!options?.allowNegativeStock) {
     const stockError = await validateAvailableStock(parsed.data.items);
     if (stockError) return { error: stockError };
@@ -500,6 +504,9 @@ export async function createOrder(
           notes: parsed.data.notes || null,
           type: parsed.data.type,
           source: parsed.data.source,
+          staffDelivery: parsed.data.courierId
+            ? { create: { courierId: parsed.data.courierId } }
+            : undefined,
           tableId: parsed.data.tableId ?? null,
           waiterId,
           total,

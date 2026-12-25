@@ -53,6 +53,7 @@ export default async function DashboardLayout({
       }
     >
       <SidebarProvider
+        className="dashboard-shell"
         defaultOpen={(await cookies()).get("sidebar_state")?.value !== "false"}
       >
         <AppSidebar
@@ -67,7 +68,7 @@ export default async function DashboardLayout({
           unpaidInvoices={stats.unpaidInvoicesCount}
         />
         <SidebarInset>
-          <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-header px-2 sm:px-4 print:hidden">
+          <header className="sticky top-0 z-10 flex h-[55px] shrink-0 items-center gap-2 border-b bg-header px-2 sm:px-4 print:hidden">
             <SidebarTrigger />
             <Separator orientation="vertical" className="h-4" />
             <WorkspaceTools
@@ -87,8 +88,8 @@ export default async function DashboardLayout({
               name={session.user.name ?? ""}
             />
           </header>
-          <div className="flex min-w-0 flex-1 flex-col gap-4 p-3 sm:p-5 xl:p-6 print:p-0">
-            <div className="workspace w-full min-w-0">
+          <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 print:p-0">
+            <div className="workspace mx-auto w-full min-w-0 max-w-[1400px]">
               <UnsavedChangesProvider>{children}</UnsavedChangesProvider>
             </div>
           </div>

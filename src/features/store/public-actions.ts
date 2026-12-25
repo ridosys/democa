@@ -2,6 +2,7 @@
 import { headers } from "next/headers";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { trackingCodePattern } from "./tracking-code";
 import { liveStore } from "./service";
 import { hash, place, expire } from "./transactions";
 async function gate(action: string, max: number) {
@@ -38,12 +39,7 @@ export async function track(token: string) {
     await gate("track", 25);
     const row = await prisma.webOrder.findUnique({
       where: {
-        tokenHash: hash(
-          z
-            .string()
-            .regex(/^[0-9a-f]{64}$/)
-            .parse(token),
-        ),
+        tokenHash: hash(z.string().trim().regex(trackingCodePattern).parse(token)),
       },
       select: {
         payment: true,

@@ -9,6 +9,7 @@ import {
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
+import { ArrowRight, ShoppingBag, X } from "lucide-react";
 import { toast } from "sonner";
 import { useLocale } from "@/i18n/locale-provider";
 import { translator } from "./labels";
@@ -77,21 +78,45 @@ export function OrderNotifications({
     let request: AbortController | undefined;
     let timer: ReturnType<typeof setTimeout>;
     let delay = 10000;
-    function alert(id: string, label: string, href: string) {
-      toast.info(label, {
-        id,
-        duration: 12000,
-        closeButton: true,
-        description: (
-          <Link
-            href={href}
-            className="font-semibold underline"
-            onClick={() => toast.dismiss(id)}
+    function alert(id: string, label: string, detail: string, href: string) {
+      toast.custom(
+        () => (
+          <div
+            dir={locale === "ar" ? "rtl" : "ltr"}
+            className="w-full rounded-2xl border bg-card p-4 text-start text-card-foreground shadow-lg"
           >
-            {t("viewOrders")}
-          </Link>
+            <div className="flex items-start gap-3">
+              <span className="relative grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                <ShoppingBag size={22} aria-hidden="true" />
+                <span className="absolute -end-0.5 -top-0.5 size-3 rounded-full border-2 border-card bg-emerald-500" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold leading-5">{label}</p>
+                <bdi dir="ltr" className="mt-1 inline-block break-all text-xs font-medium tracking-wide text-muted-foreground">
+                  {detail}
+                </bdi>
+              </div>
+              <button
+                type="button"
+                aria-label={t("close")}
+                onClick={() => toast.dismiss(id)}
+                className="-me-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X size={17} />
+              </button>
+            </div>
+            <Link
+              href={href}
+              className="mt-3 flex min-h-9 items-center justify-center gap-2 rounded-xl bg-button px-3 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+              onClick={() => toast.dismiss(id)}
+            >
+              {t("viewOrders")}
+              <ArrowRight size={16} className="rtl:rotate-180" aria-hidden="true" />
+            </Link>
+          </div>
         ),
-      });
+        { id, duration: 12000, className: "w-full" },
+      );
     }
     async function check() {
       clearTimeout(timer);
@@ -125,16 +150,16 @@ export function OrderNotifications({
         if (previous === null && arrivals.length > 1) {
           alert(
             "web:summary",
-            t("pendingOnline") + " · " + arrivals.length,
+            t("pendingOnline"),
+            arrivals.length.toLocaleString(locale),
             pendingOrdersUrl,
           );
         } else {
           for (const number of arrivals) {
             alert(
               "web:" + number,
-              t(previous === null ? "pendingOnline" : "newOnlineOrder") +
-                " · " +
-                number,
+              t(previous === null ? "pendingOnline" : "newOnlineOrder"),
+              number,
               orders + "?q=" + encodeURIComponent(number),
             );
           }

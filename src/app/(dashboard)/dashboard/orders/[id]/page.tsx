@@ -4,7 +4,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
 import { BackButton } from "@/components/shared/back-button";
-import { getOrderById } from "@/features/orders/queries";
+import { Assignment } from "@/features/store/couriers";
+import { translator } from "@/features/store/labels";
+import { getOrderById, getCourierOptions } from "@/features/orders/queries";
 import { getCustomerOptions } from "@/features/customers/queries";
 import { getProductPickerOptions } from "@/features/products/queries";
 import { OrderStatusSelect } from "@/features/orders/components/order-status-select";
@@ -16,7 +18,7 @@ import { OrderDeleteActions } from "@/features/orders/components/order-delete-ac
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import {hasFeature} from "@/lib/features";
 import { hasPermission, requirePageAccess } from "@/lib/permissions";
-import { getDictionary } from "@/i18n/server";
+import { getDictionary, getLocale } from "@/i18n/server";
 import { formatMessage } from "@/i18n/format";
 import type { Dictionary } from "@/i18n/dictionaries";
 import type { Prisma } from "@/generated/prisma/client";
@@ -90,6 +92,12 @@ export default async function OrderDetailPage({
   const message = buildDefaultMessage(order, t);
   const whatsappUrl = buildWhatsAppUrl(order.customerPhone, message);
   const locked = Boolean(order.invoice);
+  const locale = await getLocale();
+  const delivery = order.staffDelivery;
+  const staffOrder = order.source === "STAFF" && order.type === "RETAIL";
+  const assignable = staffOrder && order.status !== "CANCELLED" &&
+    delivery?.stage !== "DELIVERED" && await hasPermission("ORDERS_MANAGE");
+  const couriers = assignable ? await getCourierOptions() : [];
 
   return (
     <div className="space-y-6">
@@ -106,6 +114,13 @@ export default async function OrderDetailPage({
         </span>
       </p>
 
+      {assignable ? (
+        <Assignment key={delivery?.courierId ?? "none"} staff orderId={id}
+          current={delivery?.courierId ?? null} pending={false}
+          stage={delivery?.stage} couriers={couriers} locale={locale} />
+      ) : delivery?.courier && order.status !== "CANCELLED" ? (
+        <Card className="p-4">{t.admin.couriers} · {delivery.courier.name} · {translator(locale)(delivery.stage)}</Card>
+      ) : null}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card>

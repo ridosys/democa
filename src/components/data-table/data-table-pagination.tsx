@@ -13,6 +13,7 @@ export function DataTablePagination({
   basePath,
   searchParams,
   pageParam = "page",
+  className,
 }: {
   page: number;
   pageSize: number;
@@ -22,6 +23,7 @@ export function DataTablePagination({
   /** Query key to write the page number under — override when a page hosts
    * more than one independently-paginated table. */
   pageParam?: string;
+  className?: string;
 }) {
   const { locale, t } = useLocale();
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -39,7 +41,7 @@ export function DataTablePagination({
   const hasNext = page < pageCount;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+    <div className={`flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground ${className ?? ""}`}>
       <span>
         {formatMessage(t.common.paginationSummary, {
           total: total.toLocaleString(locale),

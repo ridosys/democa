@@ -176,3 +176,163 @@ test("preserve keeps customized sections, tokens and settings, full design repla
     assert.deepEqual(full.name, c.name);
   }
 });
+
+test("all five presets replace the whole palette and keep store content", () => {
+  const { applyBrandPreset, brandPresets, colors } = load("../src/features/store/config.ts");
+  const original = initial("Store");
+  original.colors.button = "#010203";
+  original.sections[0].slides[0].customInk = true;
+  original.sections[0].slides[0].title.en = "Our offer";
+  assert.equal(Object.keys(brandPresets).length, 5);
+  for (const [key, palette] of Object.entries(brandPresets)) {
+    const result = applyBrandPreset(original, key);
+    assert.deepEqual(result.colors, colors(palette));
+    const banner = result.sections[0].slides[0];
+    assert.equal(banner.customInk, false);
+    assert.equal(banner.ctaBackground, result.colors.button);
+    assert.equal(banner.title.en, "Our offer");
+    assert.equal(config.safeParse({ ...original, ...result }).success, true);
+  }
+  assert.equal(original.colors.button, "#010203");
+  assert.equal(original.sections[0].slides[0].customInk, true);
+});
+
+test("footer groups contacts and displays the WhatsApp number left to right", () => {
+  const c = initial("Demo");
+  c.whatsapp = "+212600000001";
+  c.phone = "0600000002";
+  c.email = "store@example.com";
+  for (const l of ["ar", "fr", "en"]) {
+    const html = renderToStaticMarkup(
+      createElement(Shop, { c, l, items: [], best: [], page: "/" }),
+    );
+    const contact = html.split('class="footer-contact">')[1].split("</section>")[0];
+    assert.ok(contact.includes('href="https://wa.me/212600000001"'));
+    assert.ok(contact.includes('WhatsApp · <bdi dir="ltr">+212600000001</bdi>'));
+    assert.ok(contact.includes('href="tel:0600000002"'));
+    assert.ok(contact.includes('href="mailto:store@example.com"'));
+  }
+});
+
+test("checkout visibility clears required flags and supports older stores", () => {
+  const { Checkout } = load("../src/features/store/checkout.tsx");
+  const old = initial("Store");
+  delete old.hiddenFields;
+  const c = config.parse(old);
+  assert.deepEqual(c.hiddenFields, []);
+  const render = (c) => renderToStaticMarkup(createElement(Checkout, {
+    c, l: "en", preview: true, cart: [], clear() {}, coupon: "",
+  }));
+  assert.match(render(c), /name="address"/);
+  const hidden = config.parse({ ...c, hiddenFields: ["address", "email", "coupon"] });
+  assert.ok(!hidden.required.includes("address"));
+  assert.doesNotMatch(render(hidden), /name="(address|email|coupon)"/);
+  assert.match(render(hidden), /name="phone"/);
+  assert.match(render(hidden), /name="city"/);
+});
+
+test("delivery zones lock routing fields for delivery only", () => {
+  const { checkoutFieldState } = load("../src/features/store/config.ts");
+  const c = initial("Store");
+  c.zones = [{ region: "North", city: "Tangier", fee: 20, restricted: false }];
+  c.hiddenFields = ["city", "region", "notes"];
+  for (const field of ["city", "region"]) {
+    assert.deepEqual(checkoutFieldState(c, field), { visible: true, required: true, locked: true });
+    assert.deepEqual(checkoutFieldState(c, field, true), { visible: false, required: false, locked: false });
+  }
+  assert.equal(checkoutFieldState(c, "notes").visible, false);
+});
+
+test("unfinished email keeps unsaved contact details visible in the footer", () => {
+  const { contactPreview } = load("../src/features/store/config.ts");
+  const saved = initial("Store");
+  const draft = { ...saved, phone: "0600000001", email: "shop@exam" };
+  assert.equal(config.safeParse(draft).success, false);
+  const c = contactPreview(draft, saved);
+  const html = renderToStaticMarkup(
+    createElement(Shop, { c, l: "ar", items: [], best: [], page: "/", preview() {} }),
+  );
+  const footer = html.split("<footer")[1];
+  assert.ok(footer.includes("shop@exam"));
+  assert.ok(footer.includes("0600000001"));
+  assert.equal(config.parse({ ...draft, email: " shop@example.com " }).email, "shop@example.com");
+  assert.equal(saved.email, "");
+});
+
+test("footer controls preserve content and older store layouts", () => {
+  const legacy = initial("Shop");
+  delete legacy.footerLayout;
+  legacy.phone = "0600000001";
+  const c = config.parse(legacy);
+  const render = () => renderToStaticMarkup(createElement(Shop, {
+    c, l: "en", items: [item], best: [], page: "/",
+  })).split("<footer")[1].split("</footer>")[0];
+  const before = render();
+  assert.match(before, /data-align="templateDefault"/);
+  assert.match(before, /tel:0600000001/);
+  assert.match(before, /categories\/food/);
+  assert.ok(before.indexOf("tel:0600000001") < before.indexOf("categories/food"));
+  c.footerLayout.footerOrder.reverse();
+  const reordered = render();
+  assert.ok(reordered.indexOf("categories/food") < reordered.indexOf("tel:0600000001"));
+  assert.deepEqual(config.parse(c).footerLayout.footerOrder, c.footerLayout.footerOrder);
+  c.footerLayout.showContact = false;
+  c.footerLayout.showCategories = false;
+  c.footerLayout.footerGap = 48;
+  c.footerLayout.footerPadding = 12;
+  const after = render();
+  assert.doesNotMatch(after, /tel:0600000001|categories\/food/);
+  assert.match(after, /data-align="center"/);
+  assert.match(after, /--footer-gap:48px/);
+  assert.match(after, /--footer-padding:12px/);
+  assert.equal(c.phone, "0600000001");
+  assert.equal(c.flags.categories, true);
+});
+
+test("new templates and saved storefronts omit the newsletter block", () => {
+  for (const template of ["modern", "minimal", "classic", "premium", "natural"]) {
+    const design = theme(template);
+    assert.ok(!design.sections.some(s => s.kind === "newsletter"));
+    const c = config.parse({
+      ...initial("Demo"),
+      ...design,
+      sections: [...design.sections, block("newsletter")],
+    });
+    assert.deepEqual(c.sections, design.sections);
+    for (const preview of [undefined, () => {}]) {
+      const html = renderToStaticMarkup(createElement(Shop, {
+        c, l: "ar", items: [item], best: [], page: "/", preview,
+      }));
+      assert.doesNotMatch(html, /data-kind="newsletter"|النشرة البريدية/);
+    }
+  }
+});
+
+test("banner and side card gaps can be set independently", () => {
+  const draft = initial();
+  draft.sections = [block("hero")];
+  Object.assign(draft.sections[0].slides[0], { bannerGap: 0, sideCardGap: 32 });
+  const html = renderToStaticMarkup(createElement(Shop, {
+    c: config.parse(draft), l: "ar", items: [item], best: [], page: "/",
+  }));
+  assert.match(html, /--banner-gap:0px/);
+  assert.match(html, /--side-card-gap:32px/);
+});
+
+test("heroes with side cards stay aligned with the catalog in both directions", () => {
+  const draft = initial();
+  draft.sections = [block("hero")];
+  const slide = draft.sections[0].slides[0];
+  slide.bleed = true;
+  const items = [item, { ...item, id: "second", slug: "second" }];
+  for (const l of ["ar", "en"]) {
+    for (const layout of ["marketplace", "bento", "split"]) {
+      slide.layout = layout;
+      const html = renderToStaticMarkup(createElement(Shop, {
+        c: config.parse(draft), l, items, best: [], page: "/",
+      }));
+      const hasCards = layout !== "split";
+      assert.ok(html.includes(`data-extra="${hasCards}" data-bleed="${!hasCards}"`));
+    }
+  }
+});

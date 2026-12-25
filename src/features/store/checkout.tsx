@@ -6,7 +6,7 @@ import { useState, useEffect } from "react";
 import { useTransition } from "@/hooks/use-activity";
 import type { Locale } from "@/i18n/config";
 import { translator } from "./labels";
-import { checkoutFields, local, paymentKeys, type Config } from "./config";
+import { checkoutFieldState, optionalCheckoutFields, local, paymentKeys, type Config } from "./config";
 import type { Cart } from "./shop";
 import { checkoutOrder, track } from "./public-actions";
 
@@ -38,6 +38,9 @@ export function Checkout({
         c.methods[k].enabled &&
         (k === "bank" || k === (pickup ? "pickup" : "cod")),
     );
+  const [chosenMethod, chooseMethod] = useState<(typeof paymentKeys)[number]>();
+  const selectedMethod =
+    chosenMethod && methods.includes(chosenMethod) ? chosenMethod : methods[0];
   const snapshot = JSON.stringify(cart),
     quote = previous === snapshot ? result?.quote : undefined;
   return (
@@ -91,18 +94,11 @@ export function Checkout({
           {c.delivery && <option value="delivery">{t("delivery")}</option>}
           {c.pickup && <option value="pickup">{t("pickup")}</option>}
         </select>
-        {(
-          ["name", "phone", "region", ...checkoutFields, "coupon"] as const
-        ).map((k) => {
-          if (
-            pickup &&
-            ["region", "city", "extra", "postal", "address"].includes(k)
-          )
-            return null;
-          const required =
-            ["name", "phone", ...c.required].includes(k) ||
-            (!pickup && k === "city" && !!c.zones.length) ||
-            (!pickup && k === "region" && c.zones.some((z) => z.region));
+        {(["name", "phone", ...optionalCheckoutFields] as const).map((k) => {
+          const { visible, required } = k === "name" || k === "phone"
+            ? { visible: true, required: true }
+            : checkoutFieldState(c, k, pickup);
+          if (!visible) return null;
           return (
             <label key={k} className="grid gap-1">
               {t(k)}
@@ -164,7 +160,14 @@ export function Checkout({
         <p>{local(c.estimate, l)}</p>
         {methods.map((k) => (
           <label key={k}>
-            <input type="radio" required name="method" value={k} /> {t(k)}{" "}
+            <input
+              type="radio"
+              required
+              name="method"
+              value={k}
+              checked={selectedMethod === k}
+              onChange={() => chooseMethod(k)}
+            /> {t(k)}{" "}
             <small>{local(c.methods[k].instructions, l)}</small>
           </label>
         ))}
@@ -237,6 +240,9 @@ export function Tracking({
         <input
           dir="ltr"
           required
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           value={token}
           disabled={busy}
           onChange={(e) => set(e.target.value)}

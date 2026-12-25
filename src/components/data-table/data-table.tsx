@@ -100,45 +100,63 @@ export function DataTable<TData extends { id: string }, TValue>({
         column.id !== "actions",
     );
 
+  const settingsInActionsHeader =
+    configurable.length > 0 &&
+    table.getAllLeafColumns().some(
+      (column) => column.id === "actions" && column.columnDef.header === "",
+    );
+  const settingsMenu = (
+    <div className="flex justify-end print:hidden">
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant={settingsInActionsHeader ? "ghost" : "outline"}
+              size={settingsInActionsHeader ? "icon-sm" : "sm"}
+              aria-label={t.common.visibleColumns}
+              title={t.common.visibleColumns}
+            />
+          }
+        >
+          <SlidersHorizontal />
+          {!settingsInActionsHeader && t.common.visibleColumns}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          className="max-h-[65dvh] overflow-y-auto"
+        >
+          <DropdownMenuCheckboxItem
+            checked={compact}
+            onCheckedChange={setCompact}
+            closeOnClick={false}
+          >
+            {t.common.compactRows}
+          </DropdownMenuCheckboxItem>
+          {configurable.map((column) => (
+            <DropdownMenuCheckboxItem
+              key={column.id}
+              checked={column.getIsVisible()}
+              closeOnClick={false}
+              disabled={
+                column.getIsVisible() &&
+                configurable.filter((c) => c.getIsVisible()).length === 1
+              }
+              onCheckedChange={(checked) => column.toggleVisibility(checked)}
+            >
+              {String(column.columnDef.header)}
+            </DropdownMenuCheckboxItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+
   return (
     <div
       className="min-w-0 space-y-2"
       data-density={compact ? "compact" : "comfortable"}
     >
-      <div className="flex justify-end print:hidden">
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
-            <SlidersHorizontal />
-            {t.common.visibleColumns}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="end"
-            className="max-h-[65dvh] overflow-y-auto"
-          >
-            <DropdownMenuCheckboxItem
-              checked={compact}
-              onCheckedChange={setCompact}
-              closeOnClick={false}
-            >
-              {t.common.compactRows}
-            </DropdownMenuCheckboxItem>
-            {configurable.map((column) => (
-              <DropdownMenuCheckboxItem
-                key={column.id}
-                checked={column.getIsVisible()}
-                closeOnClick={false}
-                disabled={
-                  column.getIsVisible() &&
-                  configurable.filter((c) => c.getIsVisible()).length === 1
-                }
-                onCheckedChange={(checked) => column.toggleVisibility(checked)}
-              >
-                {String(column.columnDef.header)}
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+      {!settingsInActionsHeader && settingsMenu}
       {selectable && selectedIds.length > 0 && (
         <BulkDeleteBar
           count={selectedIds.length}
@@ -169,7 +187,9 @@ export function DataTable<TData extends { id: string }, TValue>({
                           : undefined
                     }
                   >
-                    {header.column.getCanSort() &&
+                    {settingsInActionsHeader && header.column.id === "actions" ? (
+                      settingsMenu
+                    ) : header.column.getCanSort() &&
                     typeof header.column.columnDef.header === "string" &&
                     header.column.columnDef.header ? (
                       <button
@@ -184,7 +204,7 @@ export function DataTable<TData extends { id: string }, TValue>({
                         ) : header.column.getIsSorted() ? (
                           <ArrowDown size={14} />
                         ) : (
-                          <ArrowUpDown size={13} />
+                          <ArrowUpDown className="sort-hint" size={13} />
                         )}
                       </button>
                     ) : (

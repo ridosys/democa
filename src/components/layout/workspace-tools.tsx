@@ -149,7 +149,7 @@ export function WorkspaceTools({
           aria-label={t.common.findPage}
           size="sm"
           variant="ghost"
-          className="size-9 px-0 text-muted-foreground lg:w-52 lg:justify-start lg:border lg:bg-background lg:px-3"
+          className="size-9 px-0 text-muted-foreground lg:w-auto lg:px-6"
           onClick={() => {
             setTerm("");
             openPanel("search");
@@ -158,7 +158,7 @@ export function WorkspaceTools({
           <Search />
           <span className="hidden lg:inline">{t.common.findPage}</span>
           <kbd
-            className="ms-auto hidden rounded border bg-card px-1.5 text-xs lg:inline"
+            className="hidden rounded border bg-card px-1.5 text-xs lg:inline"
             dir="ltr"
           >
             Ctrl K

@@ -1,4 +1,5 @@
 "use client";
+import { Check, ChevronDown, FileText, Truck, X, Undo2, PackageCheck } from "lucide-react";
 import Link from "next/link";
 import { useConfirmation } from "@/components/shared/confirmation";
 import { useId, useState, type ReactNode } from "react";
@@ -284,12 +285,16 @@ export function OrderDetails({
 }
 
 export function OrderTools({
+  receipt,
+  children,
   id,
   stages,
   details,
   invoice,
   editable,
 }: {
+  children: ReactNode;
+  receipt: string | null;
   id: string;
   stages: string[];
   details: Tree;
@@ -299,12 +304,28 @@ export function OrderTools({
   const ask = useConfirmation();
   const { busy, action, t, task } = useTask();
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
+    <div className="space-y-3 empty:hidden">
+      <div className="flex flex-wrap items-center gap-2 empty:hidden @max-lg:[&>button]:grow">
+        <div className="me-auto flex flex-wrap items-center gap-2 empty:hidden @max-lg:w-full @max-lg:[&>button]:grow">
+        {invoice && (
+          <Button
+            disabled={busy}
+            className="app-working"
+            variant="default"
+            aria-busy={action === "invoice"}
+            size="sm"
+            onClick={async () => {
+              if (await ask({ title: t("generateInvoice"), description: t("confirm") }))
+                task(() => invoiceOnline(id), "invoice");
+            }}
+          >
+            <FileText />{t("generateInvoice")}
+          </Button>
+        )}
         {stages.map((k) => (
           <Button
             size="sm"
-            variant="outline"
+            variant={k === "CANCELLED" ? "destructive" : k === "RETURNED" || invoice ? "outline" : "default"}
             disabled={busy}
             key={k}
             className="app-working"
@@ -317,30 +338,33 @@ export function OrderTools({
                 }, k);
             }}
           >
-            {t(k)}
+            {k === "CANCELLED" ? <X /> : k === "RETURNED" ? <Undo2 /> :
+              k === "SHIPPED" ? <Truck /> : k === "PREPARING" ? <PackageCheck /> : <Check />}
+            {t(k === "CONFIRMED" ? "confirmOrderAction" : k === "CANCELLED" ? "cancelOrderAction" : k)}
           </Button>
         ))}
-        {invoice && (
-          <Button
-            disabled={busy}
-            className="app-working"
-            aria-busy={action === "invoice"}
-            size="sm"
-            onClick={async () => {
-              if (await ask({ title: t("invoice"), description: t("confirm") }))
-                task(() => invoiceOnline(id), "invoice");
-            }}
-          >
-            {t("invoice")}
-          </Button>
-        )}
+        </div>
+        {children}
       </div>
       {editable && (
-        <details>
-          <summary className="cursor-pointer text-sm">
-            {t("edit")} · {t("shipping")}
+        <details className="group/shipping rounded-xl border bg-card px-3">
+          <summary className="flex cursor-pointer list-none items-center gap-2 py-3 text-sm font-medium hover:text-primary [&::-webkit-details-marker]:hidden">
+            <Truck size={17} className="text-primary" />
+            {t("editShipping")}
+            <ChevronDown size={16} className="ms-auto transition-transform group-open/shipping:rotate-180" />
           </summary>
-          <Form initial={details} submit={(x) => shippingDetails(id, x)} />
+          <Form
+            key={JSON.stringify(details)}
+            initial={details}
+            submit={(x) => shippingDetails(id, x)}
+            extra={receipt && (
+              <label className="grid min-w-0 gap-1.5 text-sm">
+                {t("token")}
+                <input dir="ltr" readOnly value={receipt} onFocus={(e) => e.target.select()}
+                  className="h-10 min-w-0 rounded-xl border bg-muted px-3 font-mono text-sm" />
+              </label>
+            )}
+          />
         </details>
       )}
     </div>

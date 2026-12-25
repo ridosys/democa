@@ -1,0 +1,127 @@
+.invoice-sheet {
+  --rule: 1px solid #98a2b3;
+  font-family: var(--font-arabic), var(--font-latin), sans-serif;
+  font-size: 0.84em;
+  font-weight: 600;
+  line-height: 1.38;
+  color: #0d121b;
+  overflow-wrap: anywhere;
+  print-color-adjust: exact;
+}
+[data-paper="A6"] .invoice-sheet {
+  font-size: 0.7em;
+}
+[data-paper="A6"] .invoice-sheet :is(th, td) {
+  padding-block: 0.48em;
+}
+.invoice-sheet strong {
+  font-weight: 700;
+}
+.invoice-sheet table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 1em;
+}
+.invoice-sheet :is(th, td) {
+  border: var(--rule);
+  padding: 0.58em 0.8em;
+  text-align: start;
+}
+.invoice-sheet th {
+  font-weight: 700;
+  line-height: 1.38;
+  padding-inline: 0.35em;
+}
+.invoice-sheet th:first-child {
+  padding-inline: 0.12em;
+  text-align: center;
+}
+.invoice-sheet tr,
+.invoice-sheet footer {
+  break-inside: avoid;
+}
+.invoice-sheet footer {
+  margin-top: 1.4em;
+  padding-top: 1em;
+  border-top: var(--rule);
+}
+.invoice-sheet .sheet-account {
+  margin-top: 0.8em;
+  border-radius: 1em;
+  padding: 0.85em;
+  font-size: 0.94em;
+  background: #fff9f1;
+  color: #0d121b;
+}
+.invoice-sheet .sheet-account p {
+  font-size: 1em;
+  color: inherit;
+  margin-bottom: 0.4em;
+}
+.invoice-sheet .sheet-account button {
+  font: inherit;
+  font-weight: 500;
+  height: auto;
+  min-height: 2.2em;
+  padding: 0.2em;
+  white-space: normal;
+  border-radius: 0.7em;
+  background: #fcfdff;
+  border-color: #dde1ea;
+  color: #0d121b;
+}
+.invoice-sheet .sheet-account button[aria-pressed="true"] {
+  color: white;
+  background: #204ec3;
+}
+.invoice-sheet .sheet-account svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+.invoice-sheet .sheet-grand-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5em;
+  margin-top: 0.6em;
+  border: var(--rule);
+  border-radius: 0.5em;
+  background: #f3f4f6;
+  padding: 0.45em 0.85em;
+  font-size: 1.3em;
+  font-weight: 700;
+}
+
+/* Screen card only. Print and PDF use the physical ReceiptPaper dimensions. */
+@media screen {
+  .invoice-preview {
+    --invoice-preview-width: 624px;
+    container-type: inline-size;
+  }
+  .invoice-preview > [data-paper^="A"] {
+    width: min(100%, var(--invoice-preview-width)) !important;
+    padding: clamp(12px, 5.2cqi, 32px) !important;
+    border: 1px solid #dde1ea;
+    border-radius: 16px;
+    box-shadow: none;
+  }
+  .invoice-preview .invoice-sheet {
+    --rule: 2px solid #98a2b3;
+    font-size: var(--invoice-preview-font, 14px);
+    line-height: 1.43;
+  }
+  .invoice-preview .invoice-sheet :is(th, td) {
+    padding-block: 0.57em;
+  }
+  .invoice-preview .invoice-sheet header h1 {
+    line-height: 1.43;
+  }
+  @container (max-width: 500px) {
+    .invoice-preview .invoice-sheet {
+      font-size: calc(var(--invoice-preview-font, 14px) * 0.8);
+    }
+    .invoice-preview .invoice-sheet :is(th, td) {
+      padding-inline: 0.25em;
+    }
+  }
+}

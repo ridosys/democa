@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { formatCurrency } from "@/lib/currency";
+import { CURRENCY_LABEL, formatCurrency } from "@/lib/currency";
 import { InvoiceTotalsLines } from "@/features/invoices/components/invoice-totals-lines";
 import type { ReceiptStyle } from "@/lib/receipt-style";
 import { PaymentStatusBadge } from "@/features/invoices/components/payment-status-badge";
@@ -49,8 +49,8 @@ export type OtherOutstandingInvoice = {
  * by default.
  *
  * The totals lines render inline in the receipt; the on-screen controls are
- * portaled into `controlsSlotId` (outside the receipt) so they never land in
- * the printout or the PDF snapshot.
+ * portaled for receipts or shown inline on A-series sheets. Both paths
+ * exclude the controls from paper and PDF output.
  */
 export function InvoicePrintTotals({
   lang,
@@ -63,7 +63,7 @@ export function InvoicePrintTotals({
   style = "classic",
 }: {
   lang: "ar" | "en" | "fr";
-  controlsSlotId: string;
+  controlsSlotId?: string;
   labels: {
     total: string;
     previousPayment: string;
@@ -93,7 +93,7 @@ export function InvoicePrintTotals({
   // Server render / hydration: null (no portal); client: the slot element.
   const controlsSlot = useSyncExternalStore(
     noopSubscribe,
-    () => document.getElementById(controlsSlotId),
+    () => controlsSlotId ? document.getElementById(controlsSlotId) : null,
     () => null,
   );
 
@@ -130,27 +130,30 @@ export function InvoicePrintTotals({
   const controls = (
     <>
       {hasOldAccount && (
-        <div className="space-y-2 rounded-lg border border-dashed border-amber-500/40 bg-amber-500/5 p-3 print:hidden">
+        <div data-html2canvas-ignore="true" className="sheet-account space-y-2 rounded-lg border border-dashed border-amber-500/40 bg-amber-500/5 p-3 print:hidden">
           <p className="text-xs font-medium text-foreground">
             {labels.oldAccountPrompt}{" "}
             <span className="font-bold" dir="ltr">
-              {formatCurrency(previousDebtsTotal, lang, false)}
+              {controlsSlotId
+                ? formatCurrency(previousDebtsTotal, lang, false)
+                : `${previousDebtsTotal.toFixed(2)} ${CURRENCY_LABEL[lang]}`}
             </span>
           </p>
           <div className="flex gap-2">
             <Button
               type="button"
               size="sm"
+              title={controlsSlotId ? undefined : labels.selectInvoicesTitle}
+              aria-pressed={includesOldAccount}
               variant={includesOldAccount ? "default" : "outline"}
               className={cn(
                 "flex-1 cursor-pointer",
                 includesOldAccount && "ring-2 ring-primary/30",
               )}
-              onClick={() =>
-                setSelectedIds(
-                  new Set(otherOutstandingInvoices.map((invoice) => invoice.id)),
-                )
-              }
+              onClick={() => {
+                if (!controlsSlotId && includesOldAccount) setDialogOpen(true);
+                else setSelectedIds(new Set(otherOutstandingInvoices.map((invoice) => invoice.id)));
+              }}
             >
               <Check className="size-4" />
               {labels.includeOldAccount}
@@ -158,6 +161,7 @@ export function InvoicePrintTotals({
             <Button
               type="button"
               size="sm"
+              aria-pressed={!includesOldAccount}
               variant={!includesOldAccount ? "default" : "outline"}
               className={cn(
                 "flex-1 cursor-pointer",
@@ -168,7 +172,7 @@ export function InvoicePrintTotals({
               <X className="size-4" />
               {labels.excludeOldAccount}
             </Button>
-            <Button
+            {controlsSlotId && <Button
               type="button"
               size="sm"
               variant="outline"
@@ -177,7 +181,7 @@ export function InvoicePrintTotals({
               title={labels.selectInvoicesTitle}
             >
               <ListChecks className="size-4" />
-            </Button>
+            </Button>}
           </div>
         </div>
       )}
@@ -291,9 +295,10 @@ export function InvoicePrintTotals({
 
   return (
     <>
-      {controlsSlot && createPortal(controls, controlsSlot)}
+      {controlsSlotId ? controlsSlot && createPortal(controls, controlsSlot) : controls}
 
       <InvoiceTotalsLines
+        sheet={!controlsSlotId}
         style={style}
         lang={lang}
         labels={labels}

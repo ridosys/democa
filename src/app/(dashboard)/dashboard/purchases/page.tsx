@@ -1,3 +1,4 @@
+import styles from "./purchases.module.css";
 import Link from "next/link";
 import { Plus, ClipboardList, ScanLine } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
@@ -29,7 +30,7 @@ export default async function PurchasesPage({
   ]);
 
   return (
-    <div className="space-y-6">
+    <div className={`space-y-6 ${styles.purchases}`}>
       <PageHeader
         title={t.admin.purchases}
         icon={ClipboardList}
@@ -70,6 +71,7 @@ export default async function PurchasesPage({
             }))}
           />
           <DataTablePagination
+            className={styles.pagination}
             page={page}
             pageSize={pageSize}
             total={total}

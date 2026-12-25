@@ -49,6 +49,8 @@ export const fr = {
     "next": "Page suivante"
   },
   common: {
+    showPassword: "Afficher le mot de passe",
+    hidePassword: "Masquer le mot de passe",
     increase: "Augmenter la quantité",
     decrease: "Réduire la quantité",
     navigation: "Navigation",
@@ -273,6 +275,7 @@ export const fr = {
     products: "Produits",
     categories: "Catégories",
     brands: "Marques",
+    couriers: "Livreurs",
     customers: "Clients",
     orders: "Commandes",
     invoices: "Factures",
@@ -940,6 +943,15 @@ export const fr = {
     createError: "Une erreur s'est produite lors de la création de la commande",
   },
   customers: {
+    excel: {
+      title: "Importer des clients depuis Excel",
+      hint: "Utilisez la première feuille. Nom obligatoire. Téléphone, E-mail, Adresse et Notes facultatifs. Formatez les numéros en texte pour conserver les zéros initiaux. Les noms ou numéros en double sont ignorés.",
+      template: "Télécharger le modèle",
+      invalid: "Vérifiez le fichier .xlsx et la colonne Nom. De 1 à 5 000 lignes, 5 Mo maximum.",
+      name: "Le nom doit contenir au moins deux caractères.",
+      phone: "Le téléphone doit contenir au moins six caractères.",
+      email: "Adresse e-mail invalide.",
+    },
     profile: "Profil du client",
     photo: {
       title: "Photo du client",

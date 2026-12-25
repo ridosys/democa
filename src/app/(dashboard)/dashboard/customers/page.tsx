@@ -1,34 +1,24 @@
 import Link from "next/link";
-import { Plus, Users } from "lucide-react";
+import { Download, Plus, Users } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { DataTablePagination } from "@/components/data-table/data-table-pagination";
 import { DataTableSearch } from "@/components/data-table/data-table-search";
 import {
+  customerFilters,
   getCustomersPage,
   getCustomerById,
 } from "@/features/customers/queries";
 import { CustomersTable } from "@/features/customers/components/customers-table";
 import { CustomersFilterBar } from "@/features/customers/components/customers-filter-bar";
 import { CustomerFormSheet } from "@/features/customers/components/customer-form-sheet";
-import { requirePageAccess } from "@/lib/permissions";
+import { ImportCustomersDialog } from "@/features/customers/components/import-customers-dialog";
+import { hasPermission, requirePageAccess } from "@/lib/permissions";
 import { requireFeature } from "@/lib/features";
 import { getDictionary } from "@/i18n/server";
-import type { DebtFilter, CustomerSort } from "@/features/customers/queries";
 
 export const dynamic = "force-dynamic";
-
-const VALID_DEBT_FILTERS = ["HAS_DEBT", "NO_DEBT"];
-const VALID_CUSTOMER_SORTS = [
-  "newest",
-  "totalPurchased_desc",
-  "totalPurchased_asc",
-  "outstanding_desc",
-  "outstanding_asc",
-  "balance_desc",
-  "balance_asc",
-];
 
 export default async function CustomersPage({
   searchParams,
@@ -47,19 +37,19 @@ export default async function CustomersPage({
 
   const params = await searchParams;
   const page = Math.max(1, Number(params.page) || 1);
-  const query = params.q?.trim() || undefined;
-  const debtFilter = VALID_DEBT_FILTERS.includes(params.debtFilter ?? "")
-    ? (params.debtFilter as DebtFilter)
-    : undefined;
-  const sort = VALID_CUSTOMER_SORTS.includes(params.sort ?? "")
-    ? (params.sort as CustomerSort)
-    : undefined;
+  const { query, debtFilter, sort } = customerFilters(params);
+  const exportParams = new URLSearchParams();
+  if (query) exportParams.set("q", query);
+  if (debtFilter) exportParams.set("debtFilter", debtFilter);
+  if (sort) exportParams.set("sort", sort);
 
-  const [t, { items, total, pageSize }, editingCustomer] = await Promise.all([
-    getDictionary(),
-    getCustomersPage({ query, debtFilter, sort, page }),
-    params.edit ? getCustomerById(params.edit) : Promise.resolve(null),
-  ]);
+  const [t, { items, total, pageSize }, editingCustomer, canManage] =
+    await Promise.all([
+      getDictionary(),
+      getCustomersPage({ query, debtFilter, sort, page }),
+      params.edit ? getCustomerById(params.edit) : Promise.resolve(null),
+      hasPermission("CUSTOMERS_MANAGE"),
+    ]);
 
   const isSheetOpen = params.new === "1" || Boolean(params.edit);
 
@@ -79,10 +69,28 @@ export default async function CustomersPage({
         title={t.admin.customers}
         icon={Users}
         action={
-          <Button nativeButton={false} render={<Link href={buildHref({ new: "1" })} />}>
-            <Plus className="size-4" />
-            {t.customers.addButton}
-          </Button>
+          canManage && (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                nativeButton={false}
+                render={
+                  <a download href={`/api/customers/export?${exportParams}`} />
+                }
+              >
+                <Download />
+                {t.reports.exportExcel}
+              </Button>
+              <ImportCustomersDialog />
+              <Button
+                nativeButton={false}
+                render={<Link href={buildHref({ new: "1" })} />}
+              >
+                <Plus className="size-4" />
+                {t.customers.addButton}
+              </Button>
+            </div>
+          )
         }
       />
       <div className="space-y-3">

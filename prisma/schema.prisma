@@ -423,6 +423,7 @@ model CafeOrderRequestItemOption {
 }
 
 model Order {
+  staffDelivery StaffDelivery?
   online        WebOrder?
   id            String      @id @default(cuid())
   orderNumber   String      @unique
@@ -971,7 +972,33 @@ enum WebStage {
   RETURNED
 }
 
+model StaffDelivery {
+  orderId   String   @id
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  courierId String?
+  courier   Courier? @relation(fields: [courierId], references: [id], onDelete: SetNull)
+  stage     WebStage @default(CONFIRMED)
+
+  @@index([courierId, stage])
+}
+
+model Courier {
+  staffDeliveries StaffDelivery[]
+  id        String     @id @default(cuid())
+  name      String
+  phone     String
+  email     String?
+  address   String?
+  notes     String?
+  accessKey String     @unique @default(uuid())
+  orders    WebOrder[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
 model WebOrder {
+  courierId   String?
+  courier     Courier?     @relation(fields: [courierId], references: [id], onDelete: SetNull)
   orderId     String       @id
   order       Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
   requestId   String       @unique
@@ -991,6 +1018,7 @@ model WebOrder {
   coupon      StoreCoupon? @relation(fields: [couponId], references: [id])
   buyer       String
 
+  @@index([courierId, stage])
   @@index([stage, expires])
   @@index([couponId, buyer])
 }

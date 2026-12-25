@@ -18,15 +18,16 @@ import { Button } from "@/components/ui/button";
 import { useUnsavedChanges } from "@/components/shared/unsaved-changes";
 import { useLocale } from "@/i18n/locale-provider";
 import {
-  colors,
+  applyBrandPreset,
+  contactPreview,
   config,
   initial,
-  keys,
-  palettes,
   theme,
   type Config,
   type Tab,
 } from "./config";
+import { BrandPresets } from "./brand-presets";
+import { CheckoutFieldSettings } from "./checkout-field-settings";
 import { Fields } from "./fields";
 import { translator } from "./labels";
 import { saveDesign } from "./admin-actions";
@@ -47,6 +48,7 @@ const groups: Partial<Record<Tab, (keyof Config | "identity")[]>> = {
   homepage: ["sections"],
   navigation: [
     "navigation",
+    "footerLayout",
     "footer",
     "social",
     "footerLogo",
@@ -67,7 +69,7 @@ const groups: Partial<Record<Tab, (keyof Config | "identity")[]>> = {
     "zones",
     "carriers",
   ],
-  payments: ["methods", "required"],
+  payments: ["methods", "hiddenFields"],
   pages: ["pages"],
   seo: ["seoTitle", "seoDescription", "share", "favicon"],
   settings: ["tier", "maintenance", "message"],
@@ -358,6 +360,9 @@ export function Editor({
           )}
           {groups[tab]?.map((key, i) => {
             if (key === "tier" && !priceAccess) return null;
+            if (key === "hiddenFields") {
+              return <CheckoutFieldSettings key={key} config={c} query={query} change={update} />;
+            }
             const fields = key === "identity" ? identity : [key];
             return (
               <details
@@ -370,16 +375,11 @@ export function Editor({
                 </summary>
                 {key === "colors" && (
                   <div className="my-3 flex flex-wrap gap-2">
-                    {keys(palettes).map((p) => (
-                      <button
-                        key={p}
-                        title={p}
-                        aria-label={p}
-                        className="size-5 rounded-full border"
-                        style={{ background: palettes[p][0] }}
-                        onClick={() => update({ colors: colors(palettes[p]) })}
-                      />
-                    ))}
+                    <BrandPresets
+                      colors={c.colors}
+                      locale={locale}
+                      onSelect={(key) => update(applyBrandPreset(c, key))}
+                    />
                     {(
                       [
                         ["text", "background"],
@@ -411,6 +411,13 @@ export function Editor({
                     language={lang}
                     products={products}
                   />
+                  {(key === "email" || key === "whatsapp") &&
+                    !valid.success &&
+                    valid.error.issues.some(issue => issue.path[0] === key) && (
+                      <p className="mt-1 text-xs text-destructive" role="alert">
+                        {t(key === "email" ? "emailFormat" : "whatsappFormat")}
+                      </p>
+                    )}
                 </div>
               </details>
             );
@@ -515,7 +522,7 @@ export function Editor({
           >
             <div className="mx-auto" style={{ width: frame, zoom: scale }}>
               <Shop
-                c={valid.success ? valid.data : base}
+                c={valid.success ? valid.data : contactPreview(c, base)}
                 l={lang}
                 items={products}
                 best={best}

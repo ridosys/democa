@@ -15,7 +15,7 @@ export function PageHeader({
     <div className="page-header flex flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-3">
         {Icon && (
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border bg-card shadow-panel text-primary">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
             <Icon className="size-5" />
           </span>
         )}

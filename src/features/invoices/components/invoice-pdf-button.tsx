@@ -48,6 +48,11 @@ export function InvoicePdfButton({
         scale: 2,
         useCORS: true,
         backgroundColor: "#ffffff",
+        onclone: (_, sheet) => {
+          // The preview ring and drop shadow are outside the printable page.
+          sheet.style.boxShadow = "none";
+          sheet.parentElement?.classList.remove("invoice-preview");
+        },
       });
 
       const imgData = canvas.toDataURL("image/png");

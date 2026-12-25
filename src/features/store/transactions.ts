@@ -1,12 +1,14 @@
 import "server-only";
+import { nextDeliveryStep } from "./delivery";
 import { listingPrice } from "./listing-price";
-import { createHash, createHmac } from "node:crypto";
+import { trackingCodes } from "./tracking-code";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { Prisma, type WebStage } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { normalizeArabicName } from "@/lib/arabic-name";
 import { generateDocumentNumber } from "@/lib/document-number";
-import { config, paymentKeys, local, listingContent } from "./config";
+import { config, paymentKeys, local, listingContent, checkoutFieldState, optionalCheckoutFields } from "./config";
 import { visible, projection } from "./service";
 
 type Tx = Prisma.TransactionClient;
@@ -222,9 +224,7 @@ export async function place(input: unknown, accepted?: string) {
   const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
   guard(secret);
   const fingerprint = hash(JSON.stringify(data)),
-    token = createHmac("sha256", secret)
-      .update("store:" + fingerprint)
-      .digest("hex");
+    { current: token, legacy } = trackingCodes(secret, fingerprint);
   return prisma.$transaction(async (tx) => {
     // Serialize retries before reading stock. An identical retry can retrieve its original receipt.
     await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${data.requestId},0))`;
@@ -234,10 +234,9 @@ export async function place(input: unknown, accepted?: string) {
       select: { fingerprint: true, tokenHash: true },
     });
     if (previous) {
-      guard(
-        previous.fingerprint === fingerprint &&
-          previous.tokenHash === hash(token),
-      );
+      guard(previous.fingerprint === fingerprint);
+      if (previous.tokenHash === hash(legacy)) return { token: legacy };
+      guard(previous.tokenHash === hash(token));
       return { token };
     }
     const [store] = await tx.$queryRaw<
@@ -257,9 +256,11 @@ export async function place(input: unknown, accepted?: string) {
     );
     if (accepted) {
       guard(data.name.length >= 2 && /^\+?\d{8,15}$/.test(phone));
-      for (const k of c.required)
-        if (!pickup || !["address", "city", "extra", "postal"].includes(k))
-          guard(data[k]);
+    }
+    for (const field of optionalCheckoutFields) {
+      const state = checkoutFieldState(c, field, pickup);
+      if (!state.visible) data[field] = "";
+      if (accepted && state.required) guard(data[field]);
     }
     const {
       ids,
@@ -370,9 +371,18 @@ export async function changeStage(
   orderId: string,
   stage: WebStage,
   expired = false,
+  courierKey?: string,
 ) {
   return prisma.$transaction(async (tx) => {
     const w = await lockOrder(tx, orderId);
+    if (courierKey !== undefined) {
+      guard(w.courierId && nextDeliveryStep(w.stage) === stage &&
+        (w.address as Record<string, unknown>)?.delivery === "delivery");
+      // Keep link rotation and delivery updates serialized until commit.
+      const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Courier"
+        WHERE id=${w.courierId} AND "accessKey"=${courierKey} FOR SHARE`;
+      guard(rows.length === 1);
+    }
     if (w.stage === stage) return;
     const overdue = w.expires && w.expires <= new Date();
     if (expired && !overdue) return;

@@ -195,7 +195,7 @@ export function Hero({ s, c, l, items, preview, purchase }: Props) {
       : dark
         ? c.colors.primary
         : layout === "organic"
-          ? "#ece5d4"
+          ? c.colors.background
           : layout === "marketplace"
             ? c.colors.primary
             : layout === "editorial"
@@ -235,6 +235,8 @@ export function Hero({ s, c, l, items, preview, purchase }: Props) {
   const style = {
     "--scene": bg,
     "--scene-ink": fg,
+    "--banner-gap": a.bannerGap >= 0 ? a.bannerGap + "px" : undefined,
+    "--side-card-gap": a.sideCardGap >= 0 ? a.sideCardGap + "px" : undefined,
     "--scene-height": a.height + "px",
     "--mobile-height": a.mobileHeight + "px",
     "--copy-width": a.copyWidth + "%",
@@ -268,7 +270,7 @@ export function Hero({ s, c, l, items, preview, purchase }: Props) {
     <div
       className={"campaign " + layout}
       data-extra={!!side}
-      data-bleed={a.bleed}
+      data-bleed={a.bleed && !side}
       data-supporting={!lead && !spot}
       data-photo={custom}
       data-full={full}
@@ -422,8 +424,11 @@ export function Hero({ s, c, l, items, preview, purchase }: Props) {
                   key={i}
                   href={slide.href || undefined}
                   style={{
-                    background: slide.bg,
-                    color: ink(slide.ink, slide.bg),
+                    background: slide.bg === "#f2ede5" ? c.colors.background : slide.bg,
+                    color: ink(
+                      slide.ink === "#153e32" ? c.colors.headingColor : slide.ink,
+                      slide.bg === "#f2ede5" ? c.colors.background : slide.bg,
+                    ),
                   }}
                 >
                   <Art

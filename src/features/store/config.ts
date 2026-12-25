@@ -108,6 +108,37 @@ export function colors([p, a, b, t]: string[]) {
     announcementText: "#ffffff",
   };
 }
+// Appearance presets replace colors without replacing the storefront template.
+export const brandPresets = {
+  oceanBlue: palettes["Ocean Blue"],
+  forestGreen: palettes["Forest Green"],
+  royalPurple: palettes["Royal Purple"],
+  rosePink: palettes.Rose,
+  luxuryBlack: palettes["Luxury Black"],
+};
+
+export function applyBrandPreset(store: Config, key: keyof typeof brandPresets) {
+  const palette = colors(brandPresets[key]);
+  const defaults = slide();
+  return {
+    colors: palette,
+    sections: store.sections.map(section => ({
+      ...section,
+      slides: section.slides.map(banner => ({
+        ...banner,
+        // Use the layout's automatic foreground and background again.
+        bg: defaults.bg,
+        ink: defaults.ink,
+        customInk: false,
+        descriptionInk: palette.text,
+        ctaBackground: palette.button,
+        ctaInk: palette.buttonText,
+        overlay: palette.background,
+      })),
+    })),
+  };
+}
+
 export const baseColors = colors(palettes["Forest Green"]);
 export const ranges = {
   width: [1280, 760, 2000],
@@ -274,6 +305,8 @@ export const banner = z.object({
   highlight: multi.default(blank()),
   bleed: z.boolean().default(false),
   vertical: z.enum(["start", "center", "end"]).default("center"),
+  bannerGap: z.number().int().min(-1).max(160).default(-1),
+  sideCardGap: z.number().int().min(-1).max(160).default(-1),
   mobileHeight: z.number().min(180).max(800).default(380),
   copyWidth: z.number().min(25).max(100).default(90),
   imageWidth: z.number().min(30).max(70).default(50),
@@ -369,6 +402,7 @@ export const amount = z.number().min(0).max(9999999).multipleOf(0.01);
 export const paymentKeys = ["cod", "bank", "pickup"] as const;
 const payment = z.object({ enabled: z.boolean(), instructions: multi });
 export const checkoutFields = [
+  "region",
   "email",
   "city",
   "address",
@@ -377,6 +411,34 @@ export const checkoutFields = [
   "instructions",
   "notes",
 ] as const;
+export const optionalCheckoutFields = [...checkoutFields, "coupon"] as const;
+export type CheckoutField = (typeof optionalCheckoutFields)[number];
+
+export const footerAlignments = ["templateDefault", "start", "center", "end", "spread"] as const;
+const footerColumns = [
+  "showBrands", "showIdentity", "showDescription", "showContact",
+  "showCategories", "showCustomLinks",
+] as const;
+const footerLayout = z.object({
+  footerOrder: z.array(z.enum(footerColumns))
+    .length(footerColumns.length)
+    .refine((order) => new Set(order).size === footerColumns.length)
+    .default([...footerColumns]),
+  footerAlignment: z.enum(footerAlignments).default("templateDefault"),
+  footerGap: z.number().int().min(-1).max(160).default(-1),
+  footerPadding: z.number().int().min(-1).max(120).default(-1),
+  showIdentity: z.boolean().default(true),
+  showDescription: z.boolean().default(true),
+  showContact: z.boolean().default(true),
+  showCategories: z.boolean().default(true),
+  showBrands: z.boolean().default(true),
+  showCustomLinks: z.boolean().default(true),
+  showBottomLinks: z.boolean().default(true),
+  showLanguage: z.boolean().default(true),
+  showPayments: z.boolean().default(true),
+  showCopyright: z.boolean().default(true),
+});
+
 const schema = z.object({
   version: z.literal(1),
   template: z.enum(["modern", "minimal", "classic", "premium", "natural"]),
@@ -419,12 +481,13 @@ const schema = z.object({
   navigation: z.array(link).max(60),
   social: z.array(link).max(30),
   footer: z.array(link).max(60),
+  footerLayout: footerLayout.prefault({}),
   announcements: z
     .array(z.object({ label: multi, href: url, starts: date, ends: date }))
     .max(20),
   phone: text,
   whatsapp: z.string().regex(/^\+?\d{0,18}$/),
-  email: z.email().or(z.literal("")),
+  email: z.string().trim().pipe(z.email().or(z.literal(""))),
   address: multi,
   hours: multi,
   copyright: multi,
@@ -454,9 +517,13 @@ const schema = z.object({
     )
     .max(200),
   methods: z.object({ cod: payment, bank: payment, pickup: payment }),
-  required: z.array(z.enum(checkoutFields)).max(7),
+  hiddenFields: z.array(z.enum(optionalCheckoutFields)).max(optionalCheckoutFields.length).default([]),
+  required: z.array(z.enum(checkoutFields)).max(checkoutFields.length),
 });
 export const config = schema.transform((c) => {
+  // Older published templates and drafts can still contain the retired signup block.
+  c.sections = c.sections.filter(section => section.kind !== "newsletter");
+  c.required = c.required.filter(field => !c.hiddenFields.includes(field));
   if (c.homepageVersion === 2) return c;
   // Legacy stores had no explicit marker for removed sections. Never revive a hidden hero.
   const defaults = theme(c.template);
@@ -484,6 +551,25 @@ export const config = schema.transform((c) => {
   return { ...c, sections, homepageVersion: 2 as const };
 });
 export type Config = z.infer<typeof schema>;
+/** Keep unfinished contact text in the editor preview only. Never pass
+ * invalid navigation, media or theme values through to the storefront. */
+export function contactPreview(draft: Config, saved: Config): Config {
+  const { phone, whatsapp, email } = draft;
+  const rest = config.safeParse({ ...draft, phone: "", whatsapp: "", email: "" });
+  return { ...(rest.success ? rest.data : saved), phone, whatsapp, email };
+}
+
+export function checkoutFieldState(c: Config, field: CheckoutField, pickup = false) {
+  const deliveryOnly = ["region", "city", "address", "extra", "postal"].includes(field);
+  const locked = !pickup && (
+    (field === "city" && c.zones.length > 0) ||
+    (field === "region" && c.zones.some(zone => !!zone.region))
+  );
+  const visible = !(pickup && deliveryOnly) && (locked || !c.hiddenFields.includes(field));
+  const required = visible && field !== "coupon" && (locked || c.required.includes(field));
+  return { visible, required, locked };
+}
+
 export const templates = {
   modern: {
     label: "modern",
@@ -512,7 +598,6 @@ export const templates = {
       "new",
       "brands",
       "benefits",
-      "newsletter",
     ],
   },
   minimal: {
@@ -541,7 +626,6 @@ export const templates = {
       "categories",
       "featured",
       "text",
-      "newsletter",
     ],
   },
   classic: {
@@ -601,7 +685,6 @@ export const templates = {
       "spotlight",
       "collection",
       "benefits",
-      "newsletter",
     ],
   },
   natural: {
@@ -633,7 +716,6 @@ export const templates = {
       "best",
       "testimonials",
       "faq",
-      "newsletter",
     ],
   },
 } as const;
@@ -848,6 +930,7 @@ export const tabs = [
   "homepage",
   "products",
   "orders",
+  "couriers",
   "navigation",
   "shipping",
   "payments",

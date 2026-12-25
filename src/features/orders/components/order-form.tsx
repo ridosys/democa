@@ -1,8 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { CourierPicker } from "@/features/store/courier-picker";
+import { translator } from "@/features/store/labels";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useTransition } from "@/hooks/use-activity";
-import { useForm, useFieldArray, Controller } from "react-hook-form";
+import { useForm, useFieldArray, Controller, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Plus, Trash2, Pencil, Loader2 } from "lucide-react";
@@ -205,7 +208,9 @@ function ProductPickerField({
 export function OrderForm({
   products,
   customers,
+  couriers,
 }: {
+  couriers: { id: string; name: string; phone: string }[];
   products: ProductOption[];
   customers: CustomerOption[];
 }) {
@@ -216,12 +221,18 @@ export function OrderForm({
   const [stockIssue, setStockIssue] = useState<StockIssue | null>(null);
   const [pendingStockValues, setPendingStockValues] = useState<CreateOrderOutput | null>(null);
   const { t, locale } = useLocale();
+  const router = useRouter();
+  useEffect(() => {
+    if (couriers.length) return;
+    const reloadCouriers = () => router.refresh();
+    window.addEventListener("focus", reloadCouriers);
+    return () => window.removeEventListener("focus", reloadCouriers);
+  }, [couriers.length, router]);
 
   const {
     register,
     control,
     handleSubmit,
-    watch,
     setValue,
     formState: { errors, isDirty },
   } = useForm<CreateOrderInput, unknown, CreateOrderOutput>({
@@ -253,7 +264,7 @@ export function OrderForm({
     const newIndex = fields.findIndex((field) => field.id === over.id);
     if (oldIndex !== -1 && newIndex !== -1) move(oldIndex, newIndex);
   }
-  const items = watch("items");
+  const items = useWatch({ control, name: "items" });
   const total = items.reduce(
     (sum, item) =>
       sum + (Number(item.quantity) || 0) * (Number(item.price) || 0),
@@ -504,6 +515,24 @@ export function OrderForm({
                 )}
               </div>
 
+              <div className="space-y-1.5">
+                <Label htmlFor="order-courier" className="text-xs text-muted-foreground">
+                  {translator(locale)("courier")}
+                </Label>
+                <Controller
+                  name="courierId"
+                  control={control}
+                  render={({ field }) => (
+                    <CourierPicker id="order-courier" couriers={couriers}
+                      locale={locale} value={field.value ?? ""} onChange={field.onChange} />
+                  )}
+                />
+                {!couriers.length && (
+                  <a className="text-primary underline" target="_blank" rel="noopener" href="/dashboard/couriers">
+                    {translator(locale)("addCourier")}
+                  </a>
+                )}
+              </div>
               {selectedCustomer ? (
                 <div className="space-y-2 border-t pt-3">
                   <p>

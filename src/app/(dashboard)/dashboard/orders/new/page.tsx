@@ -1,3 +1,4 @@
+import { getCourierOptions } from "@/features/orders/queries";
 import { ShoppingCart } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { BackButton } from "@/components/shared/back-button";
@@ -12,10 +13,11 @@ export const dynamic = "force-dynamic";
 export default async function NewOrderPage() {
   await requirePageAccess("ORDERS_MANAGE");
 
-  const [t, productRows, customers] = await Promise.all([
+  const [t, productRows, customers, couriers] = await Promise.all([
     getDictionary(),
     getProductPickerOptions(),
     getCustomerOptions(),
+    getCourierOptions(),
   ]);
   const products = productRows.map((product) => ({
     id: product.id,
@@ -39,7 +41,7 @@ export default async function NewOrderPage() {
         icon={ShoppingCart}
         action={<BackButton fallbackHref="/dashboard/orders" />}
       />
-      <OrderForm products={products} customers={customers} />
+      <OrderForm couriers={couriers} products={products} customers={customers} />
     </div>
   );
 }

@@ -69,6 +69,7 @@ export async function InvoicePrintView({
 }) {
   const t = INVOICE_PRINT_LABELS[lang];
   const pending = await chequeAccess() ? await prisma.chequeAllocation.findMany({where:{invoiceId:invoice.id,phase:"PENDING"},select:{amount:true}}) : [];
+  const sheet = paper === "A4" || paper === "A5" || paper === "A6";
   const dir = lang === "ar" ? "rtl" : "ltr";
 
   const itemsTotal = invoice.items.reduce(
@@ -104,9 +105,13 @@ export async function InvoicePrintView({
         className="mx-auto max-w-md empty:hidden print:hidden"
       />
 
-      <div className="overflow-x-auto pb-2 print:overflow-visible print:pb-0">
+      <div
+        className="invoice-preview overflow-x-auto pb-2 print:overflow-visible print:pb-0"
+        style={{ "--invoice-preview-font": `${14 * textSize / 100}px` } as React.CSSProperties}
+      >
         <ReceiptPaper id="invoice-card" paper={paper} textSize={textSize} dir={dir}>
           <InvoiceBody
+            sheet={sheet}
             style={settings.receiptStyle}
             doc={{
               invoiceNumber: invoice.invoiceNumber,
@@ -130,7 +135,7 @@ export async function InvoicePrintView({
               <InvoicePrintTotals
                 style={settings.receiptStyle}
                 lang={lang}
-                controlsSlotId={PRINT_CONTROLS_SLOT_ID}
+                controlsSlotId={sheet ? undefined : PRINT_CONTROLS_SLOT_ID}
                 labels={{
                   total: t.total,
                   previousPayment: t.previousPayment,

@@ -42,6 +42,7 @@ export const createOrderSchema = z.object({
   // customer-picker UX, but a Cafe walk-in DINE_IN/TAKEAWAY order may have
   // no linked Customer at all (see Order.customerId, already nullable).
   customerId: z.string().min(1).optional(),
+  courierId: z.string().max(100).optional(),
   notes: z.string().optional(),
   type: z.enum(["RETAIL", "DINE_IN", "TAKEAWAY"]).default("RETAIL"),
   tableId: z.string().optional(),

@@ -1,0 +1,30 @@
+.purchases td [data-slot="badge"] {
+  min-height: 1.25rem;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+}
+
+.purchases td [data-slot="badge"][data-variant="default"] {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.purchases td [data-slot="badge"][data-variant="destructive"] {
+  background-color: color-mix(in srgb, var(--destructive) 12%, transparent);
+  color: var(--destructive);
+}
+
+.purchases td [data-slot="button"],
+.pagination [data-slot="button"] {
+  border-radius: 0.6rem;
+}
+
+.pagination [data-slot="button"] {
+  border-color: var(--border);
+  background-color: transparent;
+}
+
+.pagination [data-slot="button"]:enabled:hover,
+.pagination a[data-slot="button"]:hover {
+  background-color: var(--muted);
+}

@@ -3,6 +3,8 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Dialogs and menus render outside the dashboard layout. */
+@custom-variant dashboard (:where(.workspace, body:has(.dashboard-shell) [data-base-ui-portal]) &);
 
 @theme inline {
   --color-background: var(--background);
@@ -589,3 +591,92 @@ button.app-working[aria-busy="true"]::before {
   .app-activity span, button.app-working[aria-busy="true"]::before { animation:none; }
 }
 @media print { .app-activity { display: none; } }
+
+@media screen {
+  .dashboard-shell [data-slot="sidebar"],
+  .dashboard-shell .workspace,
+  body:has(.dashboard-shell) [data-base-ui-portal] {
+    --radius: 0.75rem;
+    --radius-sm: 0.45rem;
+    --radius-md: 0.6rem;
+    --radius-lg: 0.75rem;
+    --radius-xl: 1.05rem;
+    --radius-2xl: 1.35rem;
+    font-family: var(--font-arabic), var(--font-latin), sans-serif;
+  }
+  html:not(.dark) .dashboard-shell,
+  html:not(.dark) body:has(.dashboard-shell) [data-base-ui-portal] {
+    --background: #fcfdff;
+    --header: var(--background);
+    --foreground: #0d121b;
+    --sidebar: #070d1a;
+    --primary: #204ec3;
+    --button: var(--primary);
+    --primary-hover: #193fa0;
+    --secondary: #eef2fa;
+    --border: #dde1ea;
+    --input: #c9ced7;
+  }
+  html:not(.dark) .dashboard-shell {
+    background: var(--background);
+    color: var(--foreground);
+  }
+  .dashboard-shell [data-slot="sidebar-group"] {
+    padding-block: 0.5rem;
+  }
+  .dashboard-shell [data-slot="sidebar-menu-badge"] {
+    border-radius: 999px;
+  }
+  .dashboard-shell [data-slot="sidebar-menu-badge"].text-destructive {
+    color: #ff3446;
+    background: #300e18;
+  }
+  :where(.workspace, body:has(.dashboard-shell) [data-base-ui-portal])
+    :is([data-slot="input"], [data-slot="select-trigger"], [data-slot="textarea"]):not(:disabled) {
+    background-color: transparent;
+  }
+  /* These controls already show a focus ring. Keep the system outline in high contrast. */
+  @media (forced-colors: none) {
+    :where(.workspace, body:has(.dashboard-shell) [data-base-ui-portal])
+      :is([data-slot="button"], [data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]):focus-visible {
+      outline: none;
+    }
+  }
+  .workspace [data-density] > .overflow-hidden {
+    border-radius: 1rem;
+  }
+  .workspace [data-slot="table-container"] {
+    background: transparent;
+  }
+  .workspace [data-slot="table-header"],
+  .workspace [data-slot="table-header"] tr {
+    background: color-mix(in srgb, var(--foreground) 3%, var(--background));
+  }
+  .workspace [data-slot="table-head"] {
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+  .workspace [data-density="comfortable"] td {
+    height: 61px;
+    padding-block: 0.75rem;
+  }
+  .workspace [data-slot="badge"] {
+    border-radius: 999px;
+    min-height: 1.25rem;
+    padding: 0 0.5rem;
+  }
+  .workspace [data-slot="badge"][data-variant="default"] {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+  @media (hover: hover), (pointer: none) {
+    .workspace [data-density] th:not(:hover):not(:focus-within) .sort-hint,
+    .workspace [data-density] thead:not(:hover):not(:focus-within) button[aria-haspopup="menu"]:not([aria-expanded="true"]) {
+      opacity: 0;
+    }
+    .workspace .sort-hint {
+      position: absolute;
+      margin-inline-start: -1rem;
+    }
+  }
+}
